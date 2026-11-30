@@ -18,6 +18,8 @@ declare global {
 				HUBSPOT_TOKEN?: string;
 				/** Bearer key the B2B shop uses for GET /api/shop/products. */
 				SHOP_FEED_KEY?: string;
+				/** Bearer key the public website uses for GET /api/shop/products (that feed only). */
+				WEBSITE_FEED_KEY?: string;
 			};
 		}
 	}

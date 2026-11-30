@@ -1,6 +1,6 @@
 import { json, error } from '@sveltejs/kit';
 import { buildShopFeed } from '$lib/server/shopFeed.js';
-import { requireShopKey } from '$lib/server/shopFeedAuth.js';
+import { requireFeedKey } from '$lib/server/shopFeedAuth.js';
 
 /**
  * GET /api/shop/products — full product-content feed for the B2B shop.
@@ -8,11 +8,11 @@ import { requireShopKey } from '$lib/server/shopFeedAuth.js';
  * the shop's instant refresh after a sheet is saved (see hooks.server.js).
  * ?featured=1 returns only the products starred as Featured in the Portal
  * (each product also carries `featured` / `featured_at` in the full feed).
- * Auth: `Authorization: Bearer <SHOP_FEED_KEY>`. Read-only; see shopFeed.js.
+ * Auth: `Authorization: Bearer <SHOP_FEED_KEY or WEBSITE_FEED_KEY>`. Read-only; see shopFeed.js.
  */
 export async function GET({ request, platform, url }) {
 	const env = platform?.env;
-	requireShopKey(request, env);
+	requireFeedKey(request, env);
 	if (!env?.DB || !env?.SALES_DB) error(500, 'Database unavailable');
 
 	let skus = url.searchParams.getAll('sku').map((s) => s.trim()).filter(Boolean);
