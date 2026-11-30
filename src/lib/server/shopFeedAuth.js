@@ -24,3 +24,18 @@ export function requireShopKey(request, env) {
 	const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : null;
 	if (!safeEqual(bearer, env?.SHOP_FEED_KEY)) error(401, 'Unauthorised');
 }
+
+/**
+ * Guard for the read-only product feed (GET /api/shop/products), which the
+ * B2B shop and the public website (spilbraet.dk etc.) both read. Accepts the
+ * shop's key or the website's own `WEBSITE_FEED_KEY`, so either can be rotated
+ * without touching the other. The website key opens ONLY this feed: the
+ * shop's order, purchase and rep endpoints keep requireShopKey.
+ * @param {Request} request
+ * @param {{ SHOP_FEED_KEY?: string, WEBSITE_FEED_KEY?: string } | undefined} env
+ */
+export function requireFeedKey(request, env) {
+	const auth = request.headers.get('authorization') ?? '';
+	const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+	if (!safeEqual(bearer, env?.SHOP_FEED_KEY) && !safeEqual(bearer, env?.WEBSITE_FEED_KEY)) error(401, 'Unauthorised');
+}
