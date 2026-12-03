@@ -5,9 +5,9 @@ import { updateEventType, deleteEventType, setEventTypeWebsite } from '$lib/serv
 export async function PUT(event) {
 	const { db } = await requireEvents(event);
 	const body = await event.request.json().catch(() => ({}));
-	// The website switch and website name are saved on their own, without a rename.
+	// The website switch is saved on its own, without a rename.
 	if (typeof body?.show_on_website === 'boolean') {
-		await setEventTypeWebsite(db, event.params.id, body.show_on_website, String(body.website_name ?? '').trim().slice(0, 60));
+		await setEventTypeWebsite(db, event.params.id, body.show_on_website);
 		return json({ ok: true });
 	}
 	if (!body?.name?.trim()) return json({ message: 'Name is required' }, { status: 400 });

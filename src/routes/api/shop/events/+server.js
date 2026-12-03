@@ -9,7 +9,7 @@ import { listWebsiteEvents } from '$lib/server/events.js';
  * (Events → Event types). Soonest first.
  *
  *   { generated_at, events: [{ id, title, status: 'planned'|'confirmed',
- *       type: { id, name },            // name = the type's website name
+ *       type: { id, name },            // internal type name; the website doesn't show it
  *       date, end_date,                // YYYY-MM-DD; end_date null for one day
  *       start_time, end_time,          // HH:MM or null
  *       entry_fee, entry_fee_currency, // null = not stated
