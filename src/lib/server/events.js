@@ -100,6 +100,51 @@ export async function updateEventType(db, id, name) {
 	await db.prepare('UPDATE event_type SET name = ? WHERE id = ?').bind(name, id).run();
 }
 
+/**
+ * Whether the public website shows events of this type, and what the type is
+ * called there (empty = the internal name).
+ */
+export async function setEventTypeWebsite(db, id, show, websiteName) {
+	await db.prepare('UPDATE event_type SET show_on_website = ?, website_name = ? WHERE id = ?').bind(show ? 1 : 0, websiteName || null, id).run();
+}
+
+/**
+ * Upcoming events for the public website (GET /api/shop/events): planned or
+ * confirmed, last day `today` (YYYY-MM-DD) or later, type shown on the website.
+ * Public fields only.
+ */
+export async function listWebsiteEvents(db, today) {
+	const { results: events = [] } = await db.prepare(
+		`SELECT e.id, e.title, e.status, e.event_date, e.end_date, e.start_time, e.end_time, e.entry_fee, e.entry_fee_currency,
+		        t.id AS type_id, COALESCE(NULLIF(TRIM(t.website_name), ''), t.name) AS type_name,
+		        v.name AS venue_name, v.address AS venue_address, v.city AS venue_city, v.country AS venue_country
+		 FROM event e JOIN event_type t ON t.id = e.type_id LEFT JOIN venue v ON v.id = e.venue_id
+		 WHERE e.status IN ('planned', 'confirmed') AND t.show_on_website = 1
+		   AND e.event_date IS NOT NULL AND COALESCE(NULLIF(e.end_date, ''), e.event_date) >= ?
+		 ORDER BY e.event_date, e.start_time, e.title`
+	).bind(today).all();
+	if (!events.length) return [];
+	const { results: skus = [] } = await db.prepare(
+		`SELECT s.event_id, s.sku FROM event_sku s JOIN event e ON e.id = s.event_id
+		 WHERE e.status IN ('planned', 'confirmed') ORDER BY s.sort, s.sku`
+	).all();
+	const clean = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+	return events.map((e) => ({
+		id: e.id,
+		title: clean(e.title),
+		status: e.status,
+		type: { id: e.type_id, name: e.type_name },
+		date: e.event_date,
+		end_date: clean(e.end_date) && e.end_date > e.event_date ? e.end_date : null,
+		start_time: clean(e.start_time),
+		end_time: clean(e.end_time),
+		entry_fee: e.entry_fee ?? null,
+		entry_fee_currency: e.entry_fee == null ? null : e.entry_fee_currency,
+		venue: e.venue_name ? { name: e.venue_name, address: clean(e.venue_address), city: clean(e.venue_city), country: clean(e.venue_country) } : null,
+		skus: skus.filter((s) => s.event_id === e.id).map((s) => s.sku)
+	}));
+}
+
 export async function deleteEventType(db, id) {
 	await db.batch([
 		db.prepare('UPDATE event SET type_id = NULL WHERE type_id = ?').bind(id),
