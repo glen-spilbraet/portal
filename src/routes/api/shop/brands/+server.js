@@ -1,6 +1,6 @@
 import { json, error } from '@sveltejs/kit';
 import { buildBrandFeed } from '$lib/server/brandPages.js';
-import { requireShopKey } from '$lib/server/shopFeedAuth.js';
+import { requireFeedKey } from '$lib/server/shopFeedAuth.js';
 
 /**
  * GET /api/shop/brands — landing-page content for EVERY publisher and series.
@@ -18,11 +18,12 @@ import { requireShopKey } from '$lib/server/shopFeedAuth.js';
  * Which products belong where: the /api/shop/products feed (`publishers` + `series`).
  * ?publisher=<name> narrows to one publisher (for the instant refresh after a
  * `{ type: 'brands', publisher }` webhook notice).
- * Auth: `Authorization: Bearer <SHOP_FEED_KEY>`.
+ * The public website reads it too, for its partners page (publishers with `show_in_shop`).
+ * Auth: `Authorization: Bearer <SHOP_FEED_KEY or WEBSITE_FEED_KEY>`. Read-only.
  */
 export async function GET({ request, platform, url }) {
 	const env = platform?.env;
-	requireShopKey(request, env);
+	requireFeedKey(request, env);
 	if (!env?.SALES_DB) error(500, 'Database unavailable');
 	const feed = await buildBrandFeed(env.SALES_DB, url.origin, { publisher: url.searchParams.get('publisher') });
 	return json(feed, { headers: { 'Cache-Control': 'no-store' } });
