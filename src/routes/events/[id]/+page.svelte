@@ -74,6 +74,17 @@
 	}
 	async function removeSku(sku) { skus = skus.filter((s) => s !== sku); await saveSkus(); }
 
+	// Products tagged for reporting but kept off the public website (a secret puzzle, all sets of a tournament).
+	const websiteHidden = $derived(new Set(data.event.website_hidden_skus ?? []));
+	async function setSkuWebsite(sku, show) {
+		const res = await fetch(`/api/events/${data.event.id}/skus`, {
+			method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ sku, show_on_website: show })
+		});
+		if (!res.ok) alert('Could not save. Try again.');
+		await invalidateAll();
+	}
+
 	// ── People (contacts + gurus) for this event ──────────────────────────────────
 	const attachedContactIds = $derived(new Set(data.eventContacts.map((c) => c.id)));
 	const availableContacts = $derived(data.venueContacts.filter((c) => !attachedContactIds.has(c.id)));
@@ -571,13 +582,15 @@
 					{:else}
 						<div class="prod-grid">
 							{#each data.products as p (p.sku)}
-								<div class="prod">
+								<div class="prod" class:web-hidden={websiteHidden.has(p.sku)}>
 									<div class="prod-thumb">
 										{#if boxImg(p)}<img src={boxImg(p)} alt={p.name} loading="lazy" />{/if}
+										{#if websiteHidden.has(p.sku)}<span class="web-badge">Hidden on website</span>{/if}
 									</div>
 									<div class="prod-info">
 										<span class="prod-name" title={p.name}>{p.name}</span>
 										<span class="muted">{p.sku}</span>
+										<label class="web-check"><input type="checkbox" checked={!websiteHidden.has(p.sku)} onchange={(e) => setSkuWebsite(p.sku, e.currentTarget.checked)} /> Show on website</label>
 									</div>
 									<button class="link-del" onclick={() => removeSku(p.sku)} aria-label="Remove {p.sku}">✕</button>
 								</div>
@@ -585,7 +598,7 @@
 						</div>
 					{/if}
 				{/snippet}
-				{@render section('products', 'Products', data.products.length, 'Selected products are shown to the venue automatically on the share page (with any award/nominee badges).', productsSum, productsActions, productsBody)}
+				{@render section('products', 'Products', data.products.length, 'Selected products are shown to the venue automatically on the share page (with any award/nominee badges), and on the public website’s events page. Untick “Show on website” to keep a product off the website: it stays tagged here for reporting.', productsSum, productsActions, productsBody)}
 
 				{#snippet tenderSum()}
 					{#if data.openings.length === 0 && tenderStats.invited === 0}<span class="sum-empty">No openings</span>
@@ -1160,6 +1173,10 @@
 	.prod-name { font-size: 12px; font-weight: 600; color: #18181B; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.link-del { position: absolute; top: 6px; right: 6px; background: rgba(255,255,255,0.9); border: 1px solid var(--border); border-radius: 6px; width: 22px; height: 22px; color: #71717A; cursor: pointer; }
 	.link-del:hover { color: #dc2626; }
+	.web-check { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 11px; color: #52525B; cursor: pointer; }
+	.web-check input { margin: 0; }
+	.web-badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 6px; background: #18181B; color: white; font-size: 10px; font-weight: 600; }
+	.prod.web-hidden .prod-thumb img { opacity: 0.45; }
 
 	.share-input { font-family: monospace; font-size: 11.5px; color: #52525B; background: #FAFAFA; }
 	.share-btns { display: flex; gap: 6px; margin-top: 8px; }

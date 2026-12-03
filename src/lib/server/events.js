@@ -111,7 +111,8 @@ export async function setEventTypeWebsite(db, id, show) {
 /**
  * Upcoming events for the public website (GET /api/shop/events): planned or
  * confirmed, last day `today` (YYYY-MM-DD) or later, type shown on the website.
- * Public fields only.
+ * Public fields only, and only the products switched on for the website
+ * (event_sku.show_on_website): a hidden product never leaves the Portal.
  */
 export async function listWebsiteEvents(db, today) {
 	const { results: events = [] } = await db.prepare(
@@ -126,7 +127,7 @@ export async function listWebsiteEvents(db, today) {
 	if (!events.length) return [];
 	const { results: skus = [] } = await db.prepare(
 		`SELECT s.event_id, s.sku FROM event_sku s JOIN event e ON e.id = s.event_id
-		 WHERE e.status IN ('planned', 'confirmed') ORDER BY s.sort, s.sku`
+		 WHERE e.status IN ('planned', 'confirmed') AND s.show_on_website = 1 ORDER BY s.sort, s.sku`
 	).all();
 	const clean = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 	return events.map((e) => ({
@@ -175,7 +176,7 @@ export async function getEvent(db, id) {
 	).bind(id).first();
 	if (!event) return null;
 	const [skus, assets, contacts, tags] = await Promise.all([
-		db.prepare('SELECT sku FROM event_sku WHERE event_id = ? ORDER BY sort, sku').bind(id).all(),
+		db.prepare('SELECT sku, show_on_website FROM event_sku WHERE event_id = ? ORDER BY sort, sku').bind(id).all(),
 		db.prepare('SELECT * FROM event_asset WHERE event_id = ? ORDER BY created_at').bind(id).all(),
 		db.prepare('SELECT contact_id FROM event_contact WHERE event_id = ?').bind(id).all(),
 		db.prepare(
@@ -189,6 +190,8 @@ export async function getEvent(db, id) {
 	return {
 		...event,
 		skus: (skus.results ?? []).map((r) => r.sku),
+		// Tagged for reporting but not shown on the public website's events page.
+		website_hidden_skus: (skus.results ?? []).filter((r) => !r.show_on_website).map((r) => r.sku),
 		assets: (assets.results ?? []).map((a) => ({ ...a, skus: tagsByAsset[a.id] ?? [] })),
 		contact_ids: (contacts.results ?? []).map((r) => r.contact_id),
 	};
@@ -261,11 +264,24 @@ export async function rotateShareToken(db, id) {
 /** Replace the full SKU set for an event (ordered). */
 export async function setEventSkus(db, eventId, skus) {
 	const clean = [...new Set((skus ?? []).map((s) => String(s).trim()).filter(Boolean))];
+	// The set is rewritten, so each product's website switch is carried over.
+	const before = await db.prepare('SELECT sku FROM event_sku WHERE event_id = ? AND show_on_website = 0').bind(eventId).all();
+	const hidden = new Set((before.results ?? []).map((r) => r.sku));
 	const stmts = [db.prepare('DELETE FROM event_sku WHERE event_id = ?').bind(eventId)];
 	clean.forEach((sku, i) => {
-		stmts.push(db.prepare('INSERT INTO event_sku (event_id, sku, sort) VALUES (?,?,?)').bind(eventId, sku, i));
+		stmts.push(db.prepare('INSERT INTO event_sku (event_id, sku, sort, show_on_website) VALUES (?,?,?,?)').bind(eventId, sku, i, hidden.has(sku) ? 0 : 1));
 	});
 	await db.batch(stmts);
+}
+
+/**
+ * Whether one product tagged on an event is shown on the public website's
+ * events page. Off = still tagged (reporting, venue page), but not in the
+ * website feed. @returns {Promise<boolean>} false when the product isn't on the event
+ */
+export async function setEventSkuWebsite(db, eventId, sku, show) {
+	const res = await db.prepare('UPDATE event_sku SET show_on_website = ? WHERE event_id = ? AND sku = ?').bind(show ? 1 : 0, eventId, sku).run();
+	return !!res.meta?.changes;
 }
 
 // ── Event ↔ contacts (attached venue contacts) ───────────────────────────────
