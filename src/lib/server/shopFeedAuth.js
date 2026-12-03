@@ -26,11 +26,11 @@ export function requireShopKey(request, env) {
 }
 
 /**
- * Guard for the read-only content feeds (GET /api/shop/products and
- * GET /api/shop/brands), which the B2B shop and the public website
+ * Guard for the read-only content feeds (GET /api/shop/products,
+ * GET /api/shop/brands and GET /api/shop/events), which the B2B shop and the public website
  * (spilbraet.dk etc.) both read. Accepts the shop's key or the website's own
  * `WEBSITE_FEED_KEY`, so either can be rotated without touching the other.
- * The website key opens ONLY these two feeds: the shop's order, purchase and
+ * The website key opens ONLY these feeds: the shop's order, purchase and
  * rep endpoints keep requireShopKey.
  * @param {Request} request
  * @param {{ SHOP_FEED_KEY?: string, WEBSITE_FEED_KEY?: string } | undefined} env

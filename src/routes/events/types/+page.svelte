@@ -40,6 +40,16 @@
 		} catch (e) { alert(e instanceof Error ? e.message : String(e)); } finally { busy = false; }
 	}
 
+	/** Saves the website switch and the type's name on the website. */
+	async function saveWebsite(t, show, websiteName) {
+		const res = await fetch(`/api/events/types/${t.id}`, {
+			method: 'PUT', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ show_on_website: show, website_name: websiteName })
+		});
+		if (!res.ok) alert('Could not save. Try again.');
+		await invalidateAll();
+	}
+
 	async function deleteType(id) {
 		if (!confirm('Delete this event type? Events using it will show no type (they keep their history).')) return;
 		await fetch(`/api/events/types/${id}`, { method: 'DELETE' });
@@ -56,7 +66,7 @@
 		<div class="page-header">
 			<div>
 				<h1 class="page-title">Event types</h1>
-				<p class="page-sub">Categories you assign to events. Renaming a type keeps it linked to its events.</p>
+				<p class="page-sub">Categories you assign to events. Renaming a type keeps it linked to its events. Types with “Show on website” on have their upcoming planned and confirmed events listed on the public website’s events page, under the website name.</p>
 			</div>
 		</div>
 
@@ -78,6 +88,13 @@
 							<button class="btn sm" onclick={() => startEdit(t)}>Rename</button>
 							<button class="btn sm danger" onclick={() => deleteType(t.id)}>Delete</button>
 						{/if}
+						<div class="type-web">
+							<label class="web-check"><input type="checkbox" checked={!!t.show_on_website} onchange={(e) => saveWebsite(t, e.currentTarget.checked, t.website_name ?? '')} /> Show on website</label>
+							{#if t.show_on_website}
+								<input class="web-name" aria-label="Name on the website for {t.name}" placeholder="Name on the website, e.g. Turnering" value={t.website_name ?? ''} maxlength="60"
+									onchange={(e) => saveWebsite(t, true, e.currentTarget.value)} />
+							{/if}
+						</div>
 					</div>
 				{:else}
 					<p class="empty">No types yet.</p>
@@ -109,8 +126,12 @@
 	input:focus { border-color: #A1A1AA; }
 
 	.type-list { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
-	.type-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+	.type-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 	.type-name { flex: 1; font-size: 14px; font-weight: 600; color: #18181B; }
 	.edit-input { flex: 1; max-width: 320px; }
+	.type-web { flex: 0 0 100%; display: flex; align-items: center; gap: 12px; min-height: 34px; }
+	.web-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #52525B; cursor: pointer; }
+	.web-check input { padding: 0; }
+	.web-name { flex: 1; max-width: 280px; }
 	.empty { color: #A1A1AA; font-size: 13px; padding: 8px 0; }
 </style>
