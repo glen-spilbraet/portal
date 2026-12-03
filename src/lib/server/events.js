@@ -101,11 +101,11 @@ export async function updateEventType(db, id, name) {
 }
 
 /**
- * Whether the public website shows events of this type, and what the type is
- * called there (empty = the internal name).
+ * Whether the public website shows events of this type. The website doesn't
+ * show the type itself, so event_type.website_name (migration 0138) is unused.
  */
-export async function setEventTypeWebsite(db, id, show, websiteName) {
-	await db.prepare('UPDATE event_type SET show_on_website = ?, website_name = ? WHERE id = ?').bind(show ? 1 : 0, websiteName || null, id).run();
+export async function setEventTypeWebsite(db, id, show) {
+	await db.prepare('UPDATE event_type SET show_on_website = ? WHERE id = ?').bind(show ? 1 : 0, id).run();
 }
 
 /**
@@ -116,7 +116,7 @@ export async function setEventTypeWebsite(db, id, show, websiteName) {
 export async function listWebsiteEvents(db, today) {
 	const { results: events = [] } = await db.prepare(
 		`SELECT e.id, e.title, e.status, e.event_date, e.end_date, e.start_time, e.end_time, e.entry_fee, e.entry_fee_currency,
-		        t.id AS type_id, COALESCE(NULLIF(TRIM(t.website_name), ''), t.name) AS type_name,
+		        t.id AS type_id, t.name AS type_name,
 		        v.name AS venue_name, v.address AS venue_address, v.city AS venue_city, v.country AS venue_country
 		 FROM event e JOIN event_type t ON t.id = e.type_id LEFT JOIN venue v ON v.id = e.venue_id
 		 WHERE e.status IN ('planned', 'confirmed') AND t.show_on_website = 1
