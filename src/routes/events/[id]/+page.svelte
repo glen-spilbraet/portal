@@ -1173,8 +1173,8 @@
 	.prod-name { font-size: 12px; font-weight: 600; color: #18181B; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.link-del { position: absolute; top: 6px; right: 6px; background: rgba(255,255,255,0.9); border: 1px solid var(--border); border-radius: 6px; width: 22px; height: 22px; color: #71717A; cursor: pointer; }
 	.link-del:hover { color: #dc2626; }
-	.web-check { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 11px; color: #52525B; cursor: pointer; }
-	.web-check input { margin: 0; }
+	.web-check { display: flex; align-items: center; gap: 6px; margin: 8px -10px 0; padding: 8px 10px 0; border-top: 1px solid var(--border); font-size: 11px; color: #52525B; white-space: nowrap; cursor: pointer; }
+	.web-check input { width: auto; flex: none; margin: 0; }
 	.web-badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 6px; background: #18181B; color: white; font-size: 10px; font-weight: 600; }
 	.prod.web-hidden .prod-thumb img { opacity: 0.45; }
 
