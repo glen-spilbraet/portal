@@ -1,4 +1,5 @@
 <script>
+	import { badgeOverlays } from '$lib/badgeLayout.js';
 	import { langCurrency, logoFor } from '$lib/languages.js';
 	import { SVG_AGE, SVG_TIME, SVG_PLAYERS } from '$lib/ata-svgs.js';
 	import * as XLSX from 'xlsx';
@@ -8,21 +9,8 @@
 
 	const { catalogue, items, globalLabels, itemPrices, badgesBySku } = data;
 
-	// Award / press badges for a SKU, sized/positioned as % of the box (same rules as SheetCanvas).
-	const BADGE_GAP = 2;
-	function badgeLayoutFor(sku) {
-		const seen = {};
-		return (badgesBySku?.[sku] ?? []).map((b) => {
-			const corner = ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(b.placement) ? b.placement : 'bottom-right';
-			const n = seen[corner] ?? 0; seen[corner] = n + 1;
-			const size = Number(b.size_pct) || 15;
-			const p = Number(b.pad_pct) || 0;
-			const px = (b.pad_x ? p : 0) + n * (size + BADGE_GAP);
-			const py = b.pad_y ? p : 0;
-			const [vy, vx] = corner.split('-');
-			return { key: b.image_key, style: `width:${size}%;${vy}:${py}%;${vx}:${px}%` };
-		});
-	}
+	// Award / press badges for a SKU, sized/positioned as % of the box (shop rules — $lib/badgeLayout.js).
+	function badgeLayoutFor(sku) { return badgeOverlays(badgesBySku?.[sku]); }
 
 	let downloading = $state(false);
 	let exportingExcel = $state(false);

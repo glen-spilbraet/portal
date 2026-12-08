@@ -1,4 +1,5 @@
 <script>
+	import { badgeOverlays } from '$lib/badgeLayout.js';
 	import { langCurrency, logoFor } from '$lib/languages.js';
 	import { SVG_AGE, SVG_TIME, SVG_PLAYERS } from '$lib/ata-svgs.js';
 	import * as XLSX from 'xlsx';
@@ -7,21 +8,8 @@
 	let { data } = $props();
 	const { catalogue, items, globalLabels, itemPrices, badgesBySku, token, trackingId } = data;
 
-	// Award / press badges for a SKU, sized/positioned as % of the box (same rules as SheetCanvas).
-	const BADGE_GAP = 2;
-	function badgeLayoutFor(sku) {
-		const seen = {};
-		return (badgesBySku?.[sku] ?? []).map((b) => {
-			const corner = ['top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(b.placement) ? b.placement : 'bottom-right';
-			const n = seen[corner] ?? 0; seen[corner] = n + 1;
-			const size = Number(b.size_pct) || 15;
-			const p = Number(b.pad_pct) || 0;
-			const px = (b.pad_x ? p : 0) + n * (size + BADGE_GAP);
-			const py = b.pad_y ? p : 0;
-			const [vy, vx] = corner.split('-');
-			return { key: b.image_key, style: `width:${size}%;${vy}:${py}%;${vx}:${px}%` };
-		});
-	}
+	// Award / press badges for a SKU, sized/positioned as % of the box (shop rules — $lib/badgeLayout.js).
+	function badgeLayoutFor(sku) { return badgeOverlays(badgesBySku?.[sku]); }
 
 	let downloading = $state(false);
 	let exportingExcel = $state(false);
@@ -503,6 +491,37 @@
 									<div class="section-text-pill">{item.section_text}</div>
 								{/if}
 							</div>
+						{:else if item.type === 'grid'}
+							{@const gridSize = item.section_grid_size ?? 4}
+							{@const gridProducts = item.grid_products ?? Array(gridSize).fill(null)}
+							<!-- Product grid section (2x2 or 2x3) -->
+							<div class="product-half grid-half" class:divider-above={slotIdx === 1}>
+								<div class="grid-section" class:grid-6={gridSize === 6} style="grid-template-columns: repeat({gridSize === 6 ? 3 : 2}, minmax(0, 1fr));">
+									{#each gridProducts as product}
+										{#if product}
+											<div class="grid-cell">
+												<div class="grid-cell-box">
+													{#if product.box_image_key}
+														<img src="/api/img/{product.box_image_key}?size=600" alt={product.product_name ?? ''} class="grid-cell-img" />
+													{:else}
+														<div class="grid-cell-placeholder">
+															<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.2">
+																<path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+															</svg>
+														</div>
+													{/if}
+													{#each badgeLayoutFor(fieldVal(getDataFields(product.data_fields), 'sku')) as b (b.key)}
+														<img class="award-badge" src="/api/img/{b.key}?size=400" style={b.style} alt="Award badge" />
+													{/each}
+												</div>
+												{#if gridSize !== 4}<p class="grid-cell-name">{product.product_name ?? ''}</p>{/if}
+											</div>
+										{:else}
+											<div class="grid-cell grid-cell-empty"></div>
+										{/if}
+									{/each}
+								</div>
+							</div>
 						{:else}
 							{@const fields = getDataFields(item.data_fields)}
 							{@const hidden = getHidden(item.hidden_elements)}
@@ -729,6 +748,30 @@
 	.usp-item { display: flex; align-items: center; gap: 8px; line-height: 1.4; }
 	.bullet { flex-shrink: 0; display: block; }
 	.usp-text { font-size: 17px; color: #374151; }
+
+	/* ── Product grid section (2x2 / 2x3) ───────────────────────────────── */
+	.grid-half { padding: 40px; box-sizing: border-box; }
+	/* Fill the whole half-page: two equal rows, gaps matching the 40px side
+	   padding, so products sit in an even grid with no wasted space. */
+	.grid-section {
+		display: grid;
+		gap: 40px;
+		height: 100%;
+		grid-template-rows: repeat(2, 1fr);
+	}
+	.grid-cell { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; min-width: 0; }
+	/* Box flexes to fill the cell (minus the name), giving a tall, ~square card. */
+	.grid-cell-box {
+		width: 100%; flex: 1; min-height: 0;
+		background: white; border-radius: 16px;
+		box-shadow: 0 10px 32px rgba(0,0,0,0.10);
+		display: flex; align-items: center; justify-content: center;
+		overflow: hidden; box-sizing: border-box; padding: 12px;
+		position: relative;
+	}
+	.grid-cell-img { width: 100%; height: 100%; object-fit: contain; }
+	.grid-cell-placeholder { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+	.grid-cell-name { font-size: 14px; font-weight: 700; color: #18181B; text-align: center; line-height: 1.25; margin: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 	.data-bottom { background: white; border-radius: 24px; box-shadow: 0 16px 56px rgba(0,0,0,0.10); margin: 12px 48px 20px; padding: 14px 24px; position: relative; z-index: 1; }
 	.data-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
