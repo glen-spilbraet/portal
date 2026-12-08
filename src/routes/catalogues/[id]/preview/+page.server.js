@@ -25,8 +25,11 @@ export async function load({ params, platform }) {
 		items.filter(i => !i.type || i.type === 'sheet').map(itemSku).filter(Boolean)
 	)];
 
-	// Award / press badges per SKU (overlaid on each product box).
-	const badgesBySku = await getBadgesForSkus(db, skus, new Date().toISOString().slice(0, 10));
+	// Award / press badges per SKU (overlaid on each product box) — product
+	// pages and the products in grid sections.
+	const gridSkus = items.filter(i => i.type === 'grid')
+		.flatMap(i => (i.grid_products ?? []).filter(Boolean).map(itemSku)).filter(Boolean);
+	const badgesBySku = await getBadgesForSkus(db, [...skus, ...gridSkus], new Date().toISOString().slice(0, 10));
 
 	// Fetch list prices for all SKUs if the setting is enabled
 	let itemPrices = null;
