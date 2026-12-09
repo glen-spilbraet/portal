@@ -5,7 +5,7 @@
 	let { data, form } = $props();
 	let creating = $state(false);
 
-	const pct = (l) => (l.item_count ? Math.round((l.complete_count / l.item_count) * 100) : 0);
+	const pct = (l) => (l.total_cells ? Math.round((l.done_cells / l.total_cells) * 100) : 0);
 	const fmtDate = (s) => (s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 	const who = (e) => (e ? e.split('@')[0] : '');
 </script>
@@ -41,9 +41,9 @@
 							<h2>{l.name}</h2>
 							<p class="meta">{l.item_count} product{l.item_count === 1 ? '' : 's'}{#if l.created_by} · {who(l.created_by)}{/if} · {fmtDate(l.updated_at)}</p>
 						</div>
-						<div class="lc-progress" title="{l.complete_count} of {l.item_count} complete">
-							<span class="bar"><span class="fill" class:full={l.item_count && l.complete_count === l.item_count} style="width:{pct(l)}%"></span></span>
-							<span class="pct">{l.complete_count}/{l.item_count}</span>
+						<div class="lc-progress" title="{l.done_cells} of {l.total_cells} done">
+							<span class="bar"><span class="fill" class:full={l.total_cells && l.done_cells === l.total_cells} style="width:{pct(l)}%"></span></span>
+							<span class="pct">{pct(l)}%</span>
 						</div>
 					</a>
 				{/each}
@@ -87,5 +87,5 @@
 	.bar { width: 140px; height: 8px; border-radius: 100px; background: #f4f4f5; overflow: hidden; }
 	.fill { display: block; height: 100%; background: var(--accent); border-radius: 100px; }
 	.fill.full { background: #16a34a; }
-	.pct { font-size: 12px; font-weight: 700; color: #52525B; min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+	.pct { font-size: 12px; font-weight: 700; color: #52525B; min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 </style>

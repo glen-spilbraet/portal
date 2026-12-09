@@ -23,7 +23,9 @@
 		{ key: 'category_count', label: 'Categories', kind: 'count' },
 	];
 	const missingOf = (key) => data.rows.filter((r) => r.sheet_id && !r[key]).length;
-	const completeCount = $derived(data.rows.filter((r) => r.complete).length);
+	const doneCells = $derived(data.rows.reduce((n, r) => n + r.done_cells, 0));
+	const totalCells = $derived(data.rows.length * COLS.length);
+	const pct = $derived(totalCells ? Math.round((doneCells / totalCells) * 100) : 0);
 
 	function sortBy(key) {
 		if (sortKey === key) sortDir = -sortDir;
@@ -122,9 +124,9 @@
 						<button class="name-btn" title="Rename" onclick={() => { nameDraft = data.list.name; editingName = true; }}>{data.list.name}</button>
 					</h1>
 				{/if}
-				<span class="progress" title="{completeCount} of {data.rows.length} have everything">
-					<span class="bar"><span class="fill" class:full={data.rows.length && completeCount === data.rows.length} style="width:{data.rows.length ? (completeCount / data.rows.length) * 100 : 0}%"></span></span>
-					{completeCount}/{data.rows.length}
+				<span class="progress" title="{doneCells} of {totalCells} done">
+					<span class="bar"><span class="fill" class:full={totalCells && doneCells === totalCells} style="width:{pct}%"></span></span>
+					{pct}%
 				</span>
 			</div>
 			<div class="header-right">
