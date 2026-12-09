@@ -37,7 +37,7 @@ import { getAllowedUser, getUserPermissions } from '$lib/db.js';
 const PUBLIC = [
 	'/login', '/logout', '/auth/',
 	'/share/', '/planograms/share/', '/events/share/', '/events/guru/',
-	'/tombola/', '/reports/share/', '/media/',
+	'/tombola/', '/signup/', '/reports/share/', '/media/',
 	'/oauth/', '/[x+2e]well-known/', '/mcp',
 	'/api/shop/', '/api/warehouse/warm',
 	'/api/share/', '/api/planograms/share/', '/api/events/share/', '/api/events/guru/',

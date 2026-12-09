@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { getEventByToken } from '$lib/server/events.js';
 import { getProductBySku } from '$lib/server/mcpProducts.js';
 import { getBadgesForSkus } from '$lib/server/awards.js';
+import { listSignups } from '$lib/server/eventSignups.js';
 
 // Public venue page — the unguessable share token is the authorisation.
 export async function load({ params, platform, url }) {
@@ -17,8 +18,14 @@ export async function load({ params, platform, url }) {
 		Promise.all(event.skus.map((s) => getProductBySku(db, s, undefined, url.origin).catch(() => null))),
 	]);
 
+	// Our own sign-up page: the venue gets the link to share + how many signed up (no names).
+	const hosted = event.signup_mode === 'hosted' && event.signup_code;
+	const signup = hosted
+		? { url: `${url.origin}/signup/${event.signup_code}`, open: !!event.signup_open, count: (await listSignups(db, event.id).catch(() => [])).length }
+		: null;
+
 	// Public page: internal notes stay internal.
-	const { notes, ...rest } = event;
+	const { notes, signup_code, signup_url, signup_mode, signup_open, ...rest } = event;
 	// …and so does who uploaded each file.
 	const assets = event.assets.map(({ uploaded_by, ...a }) => a);
 	const publicEvent = { ...rest, assets };
@@ -26,6 +33,7 @@ export async function load({ params, platform, url }) {
 	return {
 		event: publicEvent,
 		products: products.filter(Boolean),
+		signup,
 		badges,
 		marketing: assets.filter((a) => a.category === 'marketing'),
 		media: assets.filter((a) => a.category === 'media'),

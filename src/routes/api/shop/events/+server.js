@@ -14,16 +14,17 @@ import { listWebsiteEvents } from '$lib/server/events.js';
  *       start_time, end_time,          // HH:MM or null
  *       entry_fee, entry_fee_currency, // null = not stated
  *       venue: { name, address, city, country } | null,
+ *       signup_url,                    // where to sign up (the venue's page or ours), or null
  *       skus: ['LPFI403', …] }] }      // featured products, in order
  *
  * Nothing internal is included (notes, contacts, participants, share token).
  * Auth: `Authorization: Bearer <WEBSITE_FEED_KEY or SHOP_FEED_KEY>`. Read-only.
  */
-export async function GET({ request, platform }) {
+export async function GET({ request, platform, url }) {
 	const env = platform?.env;
 	requireFeedKey(request, env);
 	if (!env?.DB) error(500, 'Database unavailable');
 	const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Copenhagen' });
-	const events = await listWebsiteEvents(env.DB, today);
+	const events = await listWebsiteEvents(env.DB, today, url.origin);
 	return json({ generated_at: new Date().toISOString(), events }, { headers: { 'Cache-Control': 'no-store' } });
 }

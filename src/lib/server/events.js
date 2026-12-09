@@ -4,6 +4,8 @@
  * access is via `event.share_token` (unguessable), resolved by getEventByToken.
  */
 
+import { signupLink } from './eventSignups.js';
+
 function uid() { return crypto.randomUUID(); }
 
 /** URL-safe random token for the public venue page. */
@@ -114,9 +116,10 @@ export async function setEventTypeWebsite(db, id, show) {
  * Public fields only, and only the products switched on for the website
  * (event_sku.show_on_website): a hidden product never leaves the Portal.
  */
-export async function listWebsiteEvents(db, today) {
+export async function listWebsiteEvents(db, today, origin) {
 	const { results: events = [] } = await db.prepare(
 		`SELECT e.id, e.title, e.status, e.event_date, e.end_date, e.start_time, e.end_time, e.entry_fee, e.entry_fee_currency,
+		        e.signup_mode, e.signup_url, e.signup_code, e.signup_open,
 		        t.id AS type_id, t.name AS type_name,
 		        v.name AS venue_name, v.address AS venue_address, v.city AS venue_city, v.country AS venue_country
 		 FROM event e JOIN event_type t ON t.id = e.type_id LEFT JOIN venue v ON v.id = e.venue_id
@@ -142,6 +145,8 @@ export async function listWebsiteEvents(db, today) {
 		entry_fee: e.entry_fee ?? null,
 		entry_fee_currency: e.entry_fee == null ? null : e.entry_fee_currency,
 		venue: e.venue_name ? { name: e.venue_name, address: clean(e.venue_address), city: clean(e.venue_city), country: clean(e.venue_country) } : null,
+		// Self-hosted sign-ups that are closed get no link (the page would only say "closed").
+		signup_url: e.signup_mode === 'hosted' && !e.signup_open ? null : signupLink(e, origin),
 		skus: skus.filter((s) => s.event_id === e.id).map((s) => s.sku)
 	}));
 }
@@ -248,6 +253,7 @@ export async function deleteEvent(db, id) {
 		db.prepare('DELETE FROM event_asset WHERE event_id = ?').bind(id),
 		db.prepare('DELETE FROM event_guru_opening WHERE event_id = ?').bind(id),
 		db.prepare('DELETE FROM event_guru WHERE event_id = ?').bind(id),
+		db.prepare('DELETE FROM event_signup WHERE event_id = ?').bind(id),
 		db.prepare('DELETE FROM event WHERE id = ?').bind(id),
 	]);
 }

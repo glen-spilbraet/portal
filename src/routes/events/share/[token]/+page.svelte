@@ -90,6 +90,11 @@
 		} catch { alert('Could not save — please try again.'); }
 		finally { pSaving = false; }
 	}
+	let signupCopied = $state(false);
+	function copySignup() {
+		navigator.clipboard?.writeText(data.signup.url);
+		signupCopied = true; setTimeout(() => (signupCopied = false), 1500);
+	}
 </script>
 
 <svelte:head><title>{ev.title || 'Event'} — Spilbræt</title></svelte:head>
@@ -121,6 +126,21 @@
 			</div>
 		</div>
 	</section>
+
+	{#if data.signup}
+		<section>
+			<div class="pcard">
+				<div class="pcard-text">
+					<h2>Sign-up link</h2>
+					<p class="section-sub">{data.signup.open ? `Share this link so guests can sign up. ${data.signup.count} signed up so far.` : `Sign-up is closed. ${data.signup.count} signed up.`}</p>
+				</div>
+				<div class="prow">
+					<input class="su-link" readonly value={data.signup.url} onfocus={(e) => e.currentTarget.select()} />
+					<button class="save-btn" onclick={copySignup}>{signupCopied ? 'Copied ✓' : 'Copy'}</button>
+				</div>
+			</div>
+		</section>
+	{/if}
 
 	{#if data.products.length > 0}
 		<section>
@@ -259,6 +279,7 @@
 	.prow { display: flex; gap: 8px; align-items: center; }
 	.prow input { width: 110px; padding: 10px 12px; border: 1px solid #E7E7E4; border-radius: 10px; font-size: 15px; font-weight: 600; font-family: inherit; outline: none; text-align: center; }
 	.prow input:focus { border-color: #F57832; }
+	.prow input.su-link { width: 280px; max-width: 60vw; font-size: 13px; font-weight: 500; text-align: left; font-family: monospace; }
 	.save-btn { padding: 10px 18px; border: none; border-radius: 10px; background: #F57832; color: white; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
 	.save-btn:hover:not(:disabled) { background: #e26a26; }
 	.save-btn:disabled { opacity: 0.6; cursor: default; }
