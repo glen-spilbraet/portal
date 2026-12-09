@@ -367,6 +367,9 @@
 					{#if featuredOnly && featuredSheets}<span class="todo-n">{displayed.length}</span>{/if}
 				</button>
 				{#if canEdit}
+					<a href="/sheets/todo" class="btn-icon" title="Todo Lists" aria-label="Todo Lists">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>
+					</a>
 					<a href="/sheet/new" class="btn-new icon" title="New Sheet" aria-label="New Sheet">
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
 							<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>

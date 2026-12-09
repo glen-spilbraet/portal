@@ -108,8 +108,8 @@ export function sectionForPath(pathname) {
 	return null;
 }
 
-/** The sheet editor and "new sheet" need edit access, not just view. @param {string} pathname route id */
-export const isSheetEditPath = (pathname) => pathname === '/sheet/new' || pathname === '/sheet/[id]';
+/** The sheet editor, "new sheet" and Todo Lists need edit access, not just view. @param {string} pathname route id */
+export const isSheetEditPath = (pathname) => pathname === '/sheet/new' || pathname === '/sheet/[id]' || pathname === '/sheets/todo' || pathname.startsWith('/sheets/todo/');
 
 /**
  * What a request needs beyond "signed-in allowed user".
