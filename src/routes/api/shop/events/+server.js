@@ -15,6 +15,7 @@ import { listWebsiteEvents } from '$lib/server/events.js';
  *       entry_fee, entry_fee_currency, // null = not stated
  *       venue: { name, address, city, country } | null,
  *       signup_url,                    // where to sign up (the venue's page or ours), or null
+ *       signup_open,                   // false = our page is closed for sign-ups; null when no link
  *       skus: ['LPFI403', …] }] }      // featured products, in order
  *
  * Nothing internal is included (notes, contacts, participants, share token).

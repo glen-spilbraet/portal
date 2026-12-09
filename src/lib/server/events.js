@@ -145,8 +145,9 @@ export async function listWebsiteEvents(db, today, origin) {
 		entry_fee: e.entry_fee ?? null,
 		entry_fee_currency: e.entry_fee == null ? null : e.entry_fee_currency,
 		venue: e.venue_name ? { name: e.venue_name, address: clean(e.venue_address), city: clean(e.venue_city), country: clean(e.venue_country) } : null,
-		// Self-hosted sign-ups that are closed get no link (the page would only say "closed").
-		signup_url: e.signup_mode === 'hosted' && !e.signup_open ? null : signupLink(e, origin),
+		// Always the link when there is one (the venue's page or ours); our page can be closed.
+		signup_url: signupLink(e, origin),
+		signup_open: signupLink(e, origin) ? (e.signup_mode === 'hosted' ? !!e.signup_open : true) : null,
 		skus: skus.filter((s) => s.event_id === e.id).map((s) => s.sku)
 	}));
 }
