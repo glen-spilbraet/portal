@@ -1,0 +1,114 @@
+/**
+ * Event sign-ups (DB binding). An event's sign-up link is either external (the
+ * venue's own page — we only store the URL) or self-hosted: a public Portal page
+ * /signup/<code> where people leave first/last name, email and phone.
+ */
+
+const uid = () => crypto.randomUUID();
+
+// No 0/O/1/I/L — easy to read and type.
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function makeCode(len = 6) {
+	const bytes = crypto.getRandomValues(new Uint8Array(len));
+	return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+}
+
+export const SIGNUP_LIMITS = { name: 60, email: 120, phone: 30 };
+const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** A usable http(s) URL, or null. */
+export function cleanSignupUrl(v) {
+	let s = String(v ?? '').trim();
+	if (!s) return null;
+	if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
+	try {
+		const u = new URL(s);
+		return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : null;
+	} catch {
+		return null;
+	}
+}
+
+/** The link people should use for this event (external URL or our page), or null. */
+export function signupLink(event, origin) {
+	if (event?.signup_mode === 'external') return event.signup_url || null;
+	if (event?.signup_mode === 'hosted' && event.signup_code) return `${origin}/signup/${event.signup_code}`;
+	return null;
+}
+
+/**
+ * Save the event's sign-up settings. patch: { mode?: null|'external'|'hosted', url?, open? }.
+ * Switching to self-hosted gives the event a code the first time (kept afterwards, so a
+ * link already handed out keeps working if you switch back and forth).
+ * Returns { error } or { ok }.
+ */
+export async function setSignupSettings(db, eventId, patch) {
+	const ev = await db.prepare('SELECT id, signup_mode, signup_code FROM event WHERE id = ?').bind(eventId).first();
+	if (!ev) return { error: 'not_found' };
+	const sets = [], vals = [];
+	if ('mode' in patch) {
+		const mode = patch.mode || null;
+		if (mode !== null && mode !== 'external' && mode !== 'hosted') return { error: 'mode' };
+		sets.push('signup_mode = ?'); vals.push(mode);
+	}
+	if ('url' in patch) {
+		const url = cleanSignupUrl(patch.url);
+		if (patch.url && !url) return { error: 'url' };
+		sets.push('signup_url = ?'); vals.push(url);
+	}
+	if ('open' in patch) { sets.push('signup_open = ?'); vals.push(patch.open ? 1 : 0); }
+	if (sets.length) await db.prepare(`UPDATE event SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, eventId).run();
+
+	if (patch.mode === 'hosted' && !ev.signup_code) {
+		for (let i = 0; i < 5; i++) {
+			try {
+				await db.prepare('UPDATE event SET signup_code = ? WHERE id = ? AND signup_code IS NULL').bind(makeCode(), eventId).run();
+				break;
+			} catch (e) {
+				if (i === 4) throw e; // code collision → retry
+			}
+		}
+	}
+	return { ok: true };
+}
+
+/** Event (+ venue) behind a public sign-up code — only while it is self-hosted. */
+export async function getEventBySignupCode(db, code) {
+	return db.prepare(
+		`SELECT e.id, e.title, e.event_date, e.end_date, e.start_time, e.end_time, e.status, e.signup_open,
+		        v.name AS venue_name, v.address AS venue_address, v.city AS venue_city, v.country AS venue_country
+		 FROM event e LEFT JOIN venue v ON v.id = e.venue_id
+		 WHERE e.signup_code = ? AND e.signup_mode = 'hosted'`
+	).bind(String(code ?? '').toUpperCase()).first();
+}
+
+/** Sign up. Returns { ok, first_name } or { error: missing|email|closed|duplicate }. */
+export async function addSignup(db, event, input, userAgent) {
+	if (!event.signup_open || event.status === 'cancelled') return { error: 'closed' };
+	const first_name = clean(input.first_name, SIGNUP_LIMITS.name);
+	const last_name = clean(input.last_name, SIGNUP_LIMITS.name);
+	const email = clean(input.email, SIGNUP_LIMITS.email).toLowerCase();
+	const phone = clean(input.phone, SIGNUP_LIMITS.phone);
+	if (!first_name || !last_name || !email || !phone) return { error: 'missing' };
+	if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'email' };
+	if (!/^\+?[\d\s\-().]{6,}$/.test(phone)) return { error: 'phone' };
+	try {
+		await db.prepare(
+			`INSERT INTO event_signup (id, event_id, first_name, last_name, email, phone, user_agent) VALUES (?,?,?,?,?,?,?)`
+		).bind(uid(), event.id, first_name, last_name, email, phone, String(userAgent ?? '').slice(0, 250)).run();
+	} catch {
+		return { error: 'duplicate' }; // UNIQUE(event_id, email)
+	}
+	return { ok: true, first_name };
+}
+
+export async function listSignups(db, eventId) {
+	const { results = [] } = await db.prepare(
+		'SELECT id, first_name, last_name, email, phone, created_at FROM event_signup WHERE event_id = ? ORDER BY created_at'
+	).bind(eventId).all();
+	return results;
+}
+
+export async function deleteSignup(db, eventId, id) {
+	await db.prepare('DELETE FROM event_signup WHERE id = ? AND event_id = ?').bind(id, eventId).run();
+}

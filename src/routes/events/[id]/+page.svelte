@@ -436,8 +436,44 @@
 		return out;
 	}
 
+	// ── Sign-up link (external URL or our own /signup/<code> page) ─────────────
+	let suBusy = $state(false);
+	let suUrl = $state(data.event.signup_url ?? '');
+	$effect(() => { suUrl = data.event.signup_url ?? ''; });
+	let suCopied = $state(false);
+	async function putSignup(patch) {
+		suBusy = true;
+		try {
+			const r = await fetch(`/api/events/${data.event.id}/signup`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+			const j = await r.json().catch(() => ({}));
+			if (!r.ok) { alert(j.error === 'url' ? 'That link doesn’t look like a web address.' : 'Could not save the sign-up settings.'); return; }
+			await invalidateAll();
+		} finally { suBusy = false; }
+	}
+	function saveSignupUrl() {
+		if ((suUrl.trim() || null) === (data.event.signup_url ?? null)) return;
+		putSignup({ url: suUrl });
+	}
+	function copySignup() {
+		if (!data.signupLink) return;
+		navigator.clipboard?.writeText(data.signupLink);
+		suCopied = true; setTimeout(() => (suCopied = false), 1500);
+	}
+	async function removeSignup(s) {
+		if (!confirm(`Remove ${s.first_name} ${s.last_name} from the sign-ups?`)) return;
+		await fetch(`/api/events/${data.event.id}/signups/${s.id}`, { method: 'DELETE' });
+		await invalidateAll();
+	}
+	function exportSignups() {
+		const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+		const rows = [['First name', 'Last name', 'Email', 'Phone', 'Signed up'], ...data.signups.map((s) => [s.first_name, s.last_name, s.email, s.phone, s.created_at])];
+		const blob = new Blob(['﻿' + rows.map((r) => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+		const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `signups-${(form.title || 'event').replace(/[^\w-]+/g, '-')}.csv` });
+		a.click(); URL.revokeObjectURL(a.href);
+	}
+
 	// ── Collapsible sections (remembered per browser) ───────────────────────────
-	const SECTIONS = ['products', 'tender', 'people', 'tombola', 'marketing', 'media', 'log'];
+	const SECTIONS = ['products', 'signup', 'tender', 'people', 'tombola', 'marketing', 'media', 'log'];
 	const LS_KEY = 'events.detail.collapsed';
 	let collapsed = $state(/** @type {Record<string, boolean>} */ ({ log: true }));
 	$effect(() => {
@@ -599,6 +635,61 @@
 					{/if}
 				{/snippet}
 				{@render section('products', 'Products', data.products.length, 'Selected products are shown to the venue automatically on the share page (with any award/nominee badges), and on the public website’s events page. Untick “Show on website” to keep a product off the website: it stays tagged here for reporting.', productsSum, productsActions, productsBody)}
+
+				{#snippet signupSum()}
+					{#if !data.event.signup_mode}<span class="sum-empty">No sign-up link</span>
+					{:else if data.event.signup_mode === 'external'}
+						<span class="pill-sm">External</span>
+						<span class="sum-txt">{data.event.signup_url ? data.event.signup_url.replace(/^https?:\/\//, '') : 'No link yet'}</span>
+					{:else}
+						<span class="pill-sm" class:open={!!data.event.signup_open}>{data.event.signup_open ? 'Open' : 'Closed'}</span>
+						<span class="sum-txt"><b>{data.signups.length}</b> signed up</span>
+					{/if}
+				{/snippet}
+				{#snippet signupActions()}
+					{#if data.event.signup_mode === 'hosted' && data.signups.length}
+						<button class="btn sm" onclick={exportSignups}>Export CSV</button>
+					{/if}
+				{/snippet}
+				{#snippet signupBody()}
+					<div class="su-modes" role="radiogroup" aria-label="Sign-up link">
+						{#each [[null, 'None'], ['external', 'External link'], ['hosted', 'Our sign-up page']] as [m, label]}
+							<button role="radio" aria-checked={(data.event.signup_mode ?? null) === m} class="su-mode" class:sel={(data.event.signup_mode ?? null) === m} disabled={suBusy} onclick={() => putSignup({ mode: m })}>{label}</button>
+						{/each}
+					</div>
+					{#if data.event.signup_mode === 'external'}
+						<div class="su-row">
+							<input class="su-input" type="url" placeholder="https://…" bind:value={suUrl} onblur={saveSignupUrl} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+							{#if data.event.signup_url}<a class="btn sm" href={data.event.signup_url} target="_blank" rel="noopener">Open ↗</a>{/if}
+						</div>
+					{:else if data.event.signup_mode === 'hosted'}
+						<div class="su-row">
+							<input class="su-input share-input" readonly value={data.hostedSignupUrl} onfocus={(e) => e.currentTarget.select()} />
+							<button class="btn sm" onclick={copySignup}>{suCopied ? 'Copied ✓' : 'Copy'}</button>
+							<a class="btn sm" href={data.hostedSignupUrl} target="_blank" rel="noopener">Open ↗</a>
+							<button class="btn sm" disabled={suBusy} onclick={() => putSignup({ open: !data.event.signup_open })}>{data.event.signup_open ? 'Close sign-ups' : 'Re-open'}</button>
+						</div>
+						{#if data.signups.length === 0}
+							<p class="empty">No sign-ups yet.</p>
+						{:else}
+							<table class="people-table">
+								<thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Signed up</th><th></th></tr></thead>
+								<tbody>
+									{#each data.signups as s (s.id)}
+										<tr>
+											<td>{s.first_name} {s.last_name}</td>
+											<td><a href="mailto:{s.email}">{s.email}</a></td>
+											<td><a href="tel:{s.phone.replace(/[^\d+]/g, '')}">{s.phone}</a></td>
+											<td class="muted">{fmtLog(s.created_at)}</td>
+											<td class="su-del"><button class="btn xs danger" onclick={() => removeSignup(s)} aria-label="Remove {s.first_name} {s.last_name}">✕</button></td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						{/if}
+					{/if}
+				{/snippet}
+				{@render section('signup', 'Sign-up', data.event.signup_mode === 'hosted' ? data.signups.length : null, 'Where people sign up for the event: the venue’s own page (external link) or our sign-up page (first name, last name, email, phone). The link is also sent to the website’s events page.', signupSum, signupActions, signupBody)}
 
 				{#snippet tenderSum()}
 					{#if data.openings.length === 0 && tenderStats.invited === 0}<span class="sum-empty">No openings</span>
@@ -1300,6 +1391,12 @@
 	.card-head .card-title { margin: 0; }
 	.head-btns { display: flex; gap: 8px; }
 	.btn.xs { padding: 4px 8px; font-size: 11px; }
+	.su-modes { display: inline-flex; gap: 4px; padding: 3px; background: #F4F4F5; border-radius: 10px; margin-bottom: 12px; }
+	.su-mode { border: 0; background: transparent; font-family: inherit; font-size: 12.5px; font-weight: 600; color: #52525B; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+	.su-mode.sel { background: white; color: #18181B; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+	.su-row { display: flex; gap: 6px; align-items: center; margin-bottom: 12px; }
+	.su-input { flex: 1; min-width: 0; }
+	.su-del { text-align: right; width: 1%; }
 	.people-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 	.people-table th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #A1A1AA; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 	.people-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }

@@ -3,6 +3,7 @@ import { getEvent, listVenues, listEventTypes, getVenue, listParticipantLog, lis
 import { listGurus, listEventGurus, listOpenings } from '$lib/server/gurus.js';
 import { tenderLang } from '$lib/guruTender.js';
 import { getProductBySku } from '$lib/server/mcpProducts.js';
+import { listSignups, signupLink } from '$lib/server/eventSignups.js';
 import { getTombolaForEvent, listEntriesAdmin, listShoutoutsAdmin } from '$lib/server/tombola.js';
 
 export async function load({ params, parent, platform, url }) {
@@ -33,6 +34,9 @@ export async function load({ params, parent, platform, url }) {
 		? await Promise.all([listEntriesAdmin(db, tombola.id), listShoutoutsAdmin(db, tombola.id)])
 		: [[], []];
 
+	// Sign-up table may be missing on an environment without migration 0141 → treat as none.
+	const signups = await listSignups(db, event.id).catch(() => []);
+
 	return {
 		user,
 		event,
@@ -50,5 +54,8 @@ export async function load({ params, parent, platform, url }) {
 		tombola: tombola ? { ...tombola, joinUrl: `${url.origin}/tombola/${tombola.code}`, screenUrl: `${url.origin}/tombola/${tombola.code}/screen` } : null,
 		tombolaEntries,
 		tombolaShoutouts,
+		signups,
+		hostedSignupUrl: event.signup_code ? `${url.origin}/signup/${event.signup_code}` : null,
+		signupLink: signupLink(event, url.origin),
 	};
 }
