@@ -17,7 +17,7 @@ const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.
 const lc = (s) => String(s ?? '').trim().toLowerCase();
 const NAME_COLS = LANGS.map((l) => `(SELECT value FROM translations WHERE sheet_id = s.id AND language = '${l}' AND key = 'product_name') AS name_${l}`).join(',\n\t\t        ');
 
-/** All lists with their size and how many of their products are complete. @param {D1} db @param {D1} salesDb */
+/** All lists with their size and how many content cells (5 per product) are done. @param {D1} db @param {D1} salesDb */
 export async function listTodoLists(db, salesDb) {
 	const lists = (await db.prepare(
 		`SELECT l.id, l.name, l.created_by, l.created_at, l.updated_at,
@@ -28,10 +28,10 @@ export async function listTodoLists(db, salesDb) {
 	// Completeness per list: one read of every listed product's content.
 	const items = (await db.prepare('SELECT list_id, sku FROM todo_list_items').all()).results ?? [];
 	const rows = await contentRows(db, salesDb, [...new Set(items.map((i) => String(i.sku)))]);
-	const done = new Map(rows.map((r) => [lc(r.sku), isComplete(r)]));
-	const completeOf = new Map();
-	for (const i of items) if (done.get(lc(i.sku))) completeOf.set(i.list_id, (completeOf.get(i.list_id) ?? 0) + 1);
-	return lists.map((l) => ({ ...l, complete_count: completeOf.get(l.id) ?? 0 }));
+	const cells = new Map(rows.map((r) => [lc(r.sku), doneCells(r)]));
+	const doneOf = new Map();
+	for (const i of items) doneOf.set(i.list_id, (doneOf.get(i.list_id) ?? 0) + (cells.get(lc(i.sku)) ?? 0));
+	return /** @type {any[]} */ (lists).map((l) => ({ ...l, done_cells: doneOf.get(l.id) ?? 0, total_cells: Number(l.item_count) * CELLS }));
 }
 
 /** @param {D1} db @param {string} id */
@@ -85,8 +85,12 @@ export async function removeTodoItems(db, id, skus) {
 }
 
 /** A product counts as done when it has every preferred piece of content. */
-/** @param {any} r */
-export const isComplete = (r) => !!(r.sheet_id && r.has_3d && r.has_flat && r.content_count > 0 && r.people_count > 0 && r.category_count > 0);
+/** The content cells per product: 3D box, flat front, content, people playing, categories. */
+export const CELLS = 5;
+/** How many of a product's cells are done (0 without a sheet). @param {any} r */
+export const doneCells = (r) => (r.sheet_id ? [r.has_3d, r.has_flat, r.content_count > 0, r.people_count > 0, r.category_count > 0].filter(Boolean).length : 0);
+/** A product counts as done when it has every preferred piece of content. @param {any} r */
+export const isComplete = (r) => doneCells(r) === CELLS;
 
 /**
  * Content overview for SKUs: sheet, name, 3D / flat box, content + people
@@ -138,7 +142,7 @@ async function contentRows(db, salesDb, skus) {
 export async function listTodoRows(db, salesDb, id) {
 	const items = (await db.prepare('SELECT sku, added_at, added_by FROM todo_list_items WHERE list_id = ? ORDER BY added_at, sku').bind(id).all()).results ?? [];
 	const rows = await contentRows(db, salesDb, items.map((i) => String(i.sku)));
-	return rows.map((r, n) => ({ ...r, added_at: items[n].added_at, complete: isComplete(r) }));
+	return /** @type {any[]} */ (rows.map((r, n) => ({ ...r, added_at: items[n].added_at, complete: isComplete(r), done_cells: doneCells(r) })));
 }
 
 /** Publishers (mapped) that have sheets + all series, for the quick import. @param {D1} db @param {D1} salesDb */
