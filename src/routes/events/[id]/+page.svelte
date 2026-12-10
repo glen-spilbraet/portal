@@ -689,7 +689,7 @@
 						{/if}
 					{/if}
 				{/snippet}
-				{@render section('signup', 'Sign-up', data.event.signup_mode === 'hosted' ? data.signups.length : null, 'Where people sign up for the event: the venue’s own page (external link) or our sign-up page (first name, last name, email, phone). The link is also sent to the website’s events page.', signupSum, signupActions, signupBody)}
+				{@render section('signup', 'Sign-up', data.event.signup_mode === 'hosted' ? data.signups.length : null, 'Where people sign up for the event: the venue’s own page (external link) or our sign-up page (first name, last name, email, phone). The link is also sent to the website’s events page. Sign-ups are deleted automatically 3 months after the event.', signupSum, signupActions, signupBody)}
 
 				{#snippet tenderSum()}
 					{#if data.openings.length === 0 && tenderStats.invited === 0}<span class="sum-empty">No openings</span>

@@ -1,6 +1,7 @@
 import { json, error } from '@sveltejs/kit';
 import { requireFeedKey } from '$lib/server/shopFeedAuth.js';
 import { listWebsiteEvents } from '$lib/server/events.js';
+import { purgeOldSignupsSometimes } from '$lib/server/eventSignups.js';
 
 /**
  * GET /api/shop/events — upcoming events for the public website's events page.
@@ -26,6 +27,7 @@ export async function GET({ request, platform, url }) {
 	requireFeedKey(request, env);
 	if (!env?.DB) error(500, 'Database unavailable');
 	const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Copenhagen' });
+	await purgeOldSignupsSometimes(env.DB);
 	const events = await listWebsiteEvents(env.DB, today, url.origin, env);
 	return json({ generated_at: new Date().toISOString(), events }, { headers: { 'Cache-Control': 'no-store' } });
 }
