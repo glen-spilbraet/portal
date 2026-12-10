@@ -1,5 +1,5 @@
-import { error, fail } from '@sveltejs/kit';
-import { getEventBySignupCode, addSignup } from '$lib/server/eventSignups.js';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { getEventBySignupCode, addSignup, hostedSignupUrl } from '$lib/server/eventSignups.js';
 import { tenderLang } from '$lib/guruTender.js';
 
 // Public sign-up page for an event (/signup/<code>); the code is the only key.
@@ -11,8 +11,11 @@ async function loadEvent(platform, code) {
 	return { db, ev };
 }
 
-export async function load({ params, platform }) {
+export async function load({ params, platform, url }) {
 	const { ev } = await loadEvent(platform, params.code);
+	// When the website shows our sign-up page, links handed out earlier go there.
+	const target = hostedSignupUrl(String(params.code).toUpperCase(), ev.venue_country, url.origin, platform?.env);
+	if (!target.startsWith(url.origin)) redirect(302, target);
 	return {
 		lang: tenderLang(ev.venue_country),
 		open: !!ev.signup_open && ev.status !== 'cancelled',

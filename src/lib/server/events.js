@@ -116,7 +116,7 @@ export async function setEventTypeWebsite(db, id, show) {
  * Public fields only, and only the products switched on for the website
  * (event_sku.show_on_website): a hidden product never leaves the Portal.
  */
-export async function listWebsiteEvents(db, today, origin) {
+export async function listWebsiteEvents(db, today, origin, env) {
 	const { results: events = [] } = await db.prepare(
 		`SELECT e.id, e.title, e.status, e.event_date, e.end_date, e.start_time, e.end_time, e.entry_fee, e.entry_fee_currency,
 		        e.signup_mode, e.signup_url, e.signup_code, e.signup_open,
@@ -146,8 +146,8 @@ export async function listWebsiteEvents(db, today, origin) {
 		entry_fee_currency: e.entry_fee == null ? null : e.entry_fee_currency,
 		venue: e.venue_name ? { name: e.venue_name, address: clean(e.venue_address), city: clean(e.venue_city), country: clean(e.venue_country) } : null,
 		// Always the link when there is one (the venue's page or ours); our page can be closed.
-		signup_url: signupLink(e, origin),
-		signup_open: signupLink(e, origin) ? (e.signup_mode === 'hosted' ? !!e.signup_open : true) : null,
+		signup_url: signupLink(e, origin, env),
+		signup_open: signupLink(e, origin, env) ? (e.signup_mode === 'hosted' ? !!e.signup_open : true) : null,
 		skus: skus.filter((s) => s.event_id === e.id).map((s) => s.sku)
 	}));
 }
@@ -176,7 +176,7 @@ export async function listEvents(db) {
 
 export async function getEvent(db, id) {
 	const event = await db.prepare(
-		`SELECT e.*, v.name AS venue_name, t.name AS type_name
+		`SELECT e.*, v.name AS venue_name, v.country AS venue_country, t.name AS type_name
 		 FROM event e LEFT JOIN venue v ON v.id = e.venue_id LEFT JOIN event_type t ON t.id = e.type_id
 		 WHERE e.id = ?`
 	).bind(id).first();
@@ -205,7 +205,7 @@ export async function getEvent(db, id) {
 
 export async function getEventByToken(db, token) {
 	const event = await db.prepare(
-		`SELECT e.*, v.name AS venue_name, v.address AS venue_address, t.name AS type_name
+		`SELECT e.*, v.name AS venue_name, v.address AS venue_address, v.country AS venue_country, t.name AS type_name
 		 FROM event e LEFT JOIN venue v ON v.id = e.venue_id LEFT JOIN event_type t ON t.id = e.type_id
 		 WHERE e.share_token = ?`
 	).bind(token).first();

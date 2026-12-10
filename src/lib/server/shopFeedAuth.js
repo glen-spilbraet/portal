@@ -40,3 +40,15 @@ export function requireFeedKey(request, env) {
 	const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : null;
 	if (!safeEqual(bearer, env?.SHOP_FEED_KEY) && !safeEqual(bearer, env?.WEBSITE_FEED_KEY)) error(401, 'Unauthorised');
 }
+
+/**
+ * Guard for endpoints only the public website calls (e.g. event sign-ups):
+ * `Authorization: Bearer <WEBSITE_FEED_KEY>`. The shop's key does not open them.
+ * @param {Request} request
+ * @param {{ WEBSITE_FEED_KEY?: string } | undefined} env
+ */
+export function requireWebsiteKey(request, env) {
+	const auth = request.headers.get('authorization') ?? '';
+	const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+	if (!safeEqual(bearer, env?.WEBSITE_FEED_KEY)) error(401, 'Unauthorised');
+}

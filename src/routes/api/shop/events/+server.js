@@ -26,6 +26,6 @@ export async function GET({ request, platform, url }) {
 	requireFeedKey(request, env);
 	if (!env?.DB) error(500, 'Database unavailable');
 	const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Copenhagen' });
-	const events = await listWebsiteEvents(env.DB, today, url.origin);
+	const events = await listWebsiteEvents(env.DB, today, url.origin, env);
 	return json({ generated_at: new Date().toISOString(), events }, { headers: { 'Cache-Control': 'no-store' } });
 }
