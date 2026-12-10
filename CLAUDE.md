@@ -63,3 +63,6 @@ to opening a PR or pushing to another branch.
   save: shops in `SHOP_WEBHOOK_URLS` (wrangler.toml vars, both shop
   environments), Bearer = the worker secret `SHOP_FEED_KEY` (same key as the
   Pages app's). The shops hide barred products whatever their publishing.
+  The same run's stock (`sales_sheets.rb_*`) is served to the shops by
+  `GET /api/shop/stock` (as_of = `rb_sync_meta` id 1); each shop reads it at
+  :25 every hour, so its in/low/out stock is at most ~1 hour behind Rackbeat.
