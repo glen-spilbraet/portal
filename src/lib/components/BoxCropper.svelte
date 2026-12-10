@@ -22,7 +22,16 @@
 
 	// Selection rectangle in NATURAL image coords.
 	let x0 = $state(0), y0 = $state(0), x1 = $state(0), y1 = $state(0);
-	let pad = $state(0.14);         // padding as a fraction of the box's longest side
+	const DEFAULT_PAD = 0.14;       // the house standard for every 3D box + content photo
+	let pad = $state(DEFAULT_PAD);  // padding as a fraction of the box's longest side
+	let padUnlocked = $state(false); // the slider only opens after an explicit "are you sure"
+	function togglePad(e) {
+		const el = e.currentTarget;
+		if (el.checked) {
+			if (window.confirm('All 3D Box and Content Photos should have a 14% padding, and only very rare cases should not apply – are you sure, you want to adjust the padding?')) padUnlocked = true;
+			else el.checked = false;
+		} else { padUnlocked = false; pad = DEFAULT_PAD; }
+	}
 	let bgTransparent = $state(false);
 	let bgColor = $state('rgb(255,255,255)');
 	let keepBg = $state(true);      // false → padding is plain white
@@ -181,8 +190,9 @@
 			<div class="side">
 				<div class="prev-box" class:checker={transparentOut}><canvas bind:this={previewCanvas} class="prev"></canvas></div>
 				<label class="pad">Padding <span>{Math.round(pad * 100)}%</span>
-					<input type="range" min="0" max="40" value={Math.round(pad * 100)} oninput={(e) => (pad = (+e.currentTarget.value) / 100)} />
+					<input type="range" min="0" max="40" value={Math.round(pad * 100)} disabled={!padUnlocked} oninput={(e) => (pad = (+e.currentTarget.value) / 100)} />
 				</label>
+				<label class="keep"><input type="checkbox" checked={padUnlocked} onchange={togglePad} /> Adjust padding</label>
 				<div class="bgline">Background: {#if transparentOut}<span class="t">transparent</span>{:else if keepBg}<span class="sw" style="background:{bgColor}"></span>kept{:else}<span class="sw" style="background:#fff"></span>white{/if}</div>
 				<label class="keep"><input type="checkbox" bind:checked={keepBg} /> Keep background {bgTransparent ? 'transparency' : 'colour'}</label>
 				<div class="btns">
@@ -220,6 +230,7 @@
 	.pad { font-size: 12px; font-weight: 700; color: #52525B; display: flex; flex-direction: column; gap: 6px; }
 	.pad span { color: #F57832; }
 	.pad input { width: 100%; accent-color: #F57832; }
+	.pad input:disabled { opacity: .45; cursor: not-allowed; }
 	.bgline { font-size: 12px; color: #71717A; display: flex; align-items: center; gap: 6px; }
 	.bgline .sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border, #E4E4E7); display: inline-block; }
 	.bgline .t { font-weight: 700; color: #52525B; }

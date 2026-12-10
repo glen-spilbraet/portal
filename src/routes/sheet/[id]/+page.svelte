@@ -426,18 +426,22 @@
 
 	// ── Images ───────────────────────────────────────────────────────────────
 	let uploading = $state('');
-	async function upload(file, type) {
-		if (!file) return;
+	/** @param {{ source?: File, order?: number }} [opts] source = the un-cropped original (kept for re-cropping) */
+	async function upload(file, type, opts = {}) {
+		if (!file) return null;
 		uploading = type;
 		file = await shrinkForUpload(file);
 		const fd = new FormData();
 		fd.append('file', file); fd.append('sheetId', sheetId); fd.append('type', type);
-		if (type === 'content' || type === 'grid') fd.append('order', String(Date.now()));
+		if (opts.source) fd.append('source', await shrinkForUpload(opts.source));
+		if (type === 'content' || type === 'grid') fd.append('order', String(opts.order ?? Date.now()));
 		if (type === 'box') fd.append('processed', '1'); // made via the new box cropper
 		const res = await fetch('/api/images', { method: 'POST', body: fd }).catch(() => null);
 		if (res?.ok) await variantsForUpload(file, (await res.json().catch(() => ({})))?.key);
 		uploading = '';
+		if (!res?.ok) { saveStatus = 'error'; saveError = 'the photo could not be uploaded'; return false; }
 		flashSaved(); await invalidateAll();
+		return true;
 	}
 	// People Playing: several photos at once, no cropping (focal point is set
 	// afterwards by clicking). Uploaded one by one so order follows the selection.
@@ -572,12 +576,33 @@
 	let cropOpen = $state(false);
 	let cropFile = $state(null);
 	let cropType = $state('box'); // 'box' | 'content' | 'box_flat'
-	function pickCrop(file, type) { if (!file) return; cropFile = file; cropType = type; cropOpen = true; }
-	function cancelCrop() { cropOpen = false; cropFile = null; }
+	/** Set while re-cropping an existing content photo: it is replaced (same spot) once the new crop is saved. */
+	let recropOf = $state(/** @type {{ id: string, display_order: number } | null} */ (null));
+	function pickCrop(file, type) { if (!file) return; recropOf = null; cropFile = file; cropType = type; cropOpen = true; }
+	function cancelCrop() { cropOpen = false; cropFile = null; recropOf = null; }
 	async function onCropped(blob) {
-		const type = cropType;
-		cropOpen = false; cropFile = null;
-		await upload(new File([blob], `${type}.png`, { type: 'image/png' }), type);
+		const type = cropType, source = cropFile, replace = recropOf;
+		cropOpen = false; cropFile = null; recropOf = null;
+		const ok = await upload(new File([blob], `${type}.png`, { type: 'image/png' }), type, { source: source ?? undefined, order: replace?.display_order });
+		if (ok && replace) { await fetch(`/api/images/${replace.id}`, { method: 'DELETE' }).catch(() => null); await invalidateAll(); }
+	}
+
+	// Recycle: run the cropper again on a photo already on the sheet — from the
+	// un-cropped original when we kept it, else from the stored photo itself.
+	const sourceKeyOf = (key) => { const p = key.split('/'); const f = p.pop(); p.pop(); return [...p, 'source', f.replace(/\.[^.]*$/, '')].join('/'); };
+	let recycling = $state('');
+	/** @param {string} key @param {'box'|'box_flat'|'content'} type @param {{ id: string, display_order: number }} [img] */
+	async function recrop(key, type, img) {
+		recycling = key;
+		try {
+			let res = await fetch(`/api/img/${sourceKeyOf(key)}`).catch(() => null);
+			if (!res?.ok) res = await fetch(`/api/img/${key}`).catch(() => null);
+			if (!res?.ok) { saveStatus = 'error'; saveError = 'the photo could not be loaded'; return; }
+			const blob = await res.blob();
+			const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+			pickCrop(new File([blob], `${type}.${ext}`, { type: blob.type }), type);
+			recropOf = img ? { id: img.id, display_order: img.display_order } : null;
+		} finally { recycling = ''; }
 	}
 
 	// Rail: fade its bottom edge while there is more to scroll to.
@@ -632,6 +657,10 @@
 </script>
 
 <svelte:head><title>Edit {data.sheet.sku} — Sheet</title></svelte:head>
+
+{#snippet recycleIcon()}
+	<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
+{/snippet}
 
 <div class="editor">
 	<header class="bar">
@@ -696,6 +725,7 @@
 						<img src={thumbUrl(data.sheet.box_image_key)} crossorigin="anonymous" onload={(e) => healThumb(e, data.sheet.box_image_key)} alt="3D box" decoding="async" />
 						{#if !data.sheet.box_processed}<span class="tile-flag" title="Uploaded before the box cropper — consider replacing it with a new crop">Legacy</span>{/if}
 						<figcaption>3D box</figcaption>
+						<button class="tile-r" title="Crop the 3D box photo again" aria-label="Crop the 3D box photo again" disabled={!!recycling} onclick={() => recrop(data.sheet.box_image_key, 'box')}>{@render recycleIcon()}</button>
 						<button class="tile-x" title="Remove the 3D box photo" aria-label="Remove the 3D box photo" onclick={clearBox}>✕</button>
 					</figure>
 				{:else}
@@ -710,6 +740,7 @@
 					<figure class="tile fit">
 						<img src={thumbUrl(data.sheet.box_flat_image_key)} crossorigin="anonymous" onload={(e) => healThumb(e, data.sheet.box_flat_image_key)} alt="Flat front" decoding="async" />
 						<figcaption>Flat front</figcaption>
+						<button class="tile-r" title="Crop the flat front again" aria-label="Crop the flat front again" disabled={!!recycling} onclick={() => recrop(data.sheet.box_flat_image_key, 'box_flat')}>{@render recycleIcon()}</button>
 						<button class="tile-x" title="Remove the flat front photo" aria-label="Remove the flat front photo" onclick={clearBoxFlat}>✕</button>
 					</figure>
 				{:else}
@@ -724,6 +755,7 @@
 					<figure class="tile">
 						<img src={thumbUrl(img.r2_key)} crossorigin="anonymous" onload={(e) => healThumb(e, img.r2_key)} alt="Content" loading="lazy" decoding="async" />
 						<figcaption>Content</figcaption>
+						<button class="tile-r" title="Crop this photo again" aria-label="Crop this content photo again" disabled={!!recycling} onclick={() => recrop(img.r2_key, 'content', img)}>{@render recycleIcon()}</button>
 						<button class="tile-x" title="Delete this photo" aria-label="Delete this content photo" onclick={() => deleteImg(img.id)}>✕</button>
 					</figure>
 				{/each}
@@ -1230,7 +1262,11 @@
 	.tile-x { position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; color: #fff; background: rgba(24, 24, 27, 0.7); border: none; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity .12s; }
 	.tile:hover .tile-x, .tile-x:focus-visible { opacity: 1; }
 	.tile-x:hover { background: #DC2626; }
-	@media (hover: none) { .tile-x { opacity: 1; } }
+	.tile-r { position: absolute; top: 5px; right: 31px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; padding: 0; color: #fff; background: rgba(24, 24, 27, 0.7); border: none; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+	.tile:hover .tile-r, .tile-r:focus-visible { opacity: 1; }
+	.tile-r:hover { background: #F57832; }
+	.tile-r:disabled { cursor: progress; }
+	@media (hover: none) { .tile-x, .tile-r { opacity: 1; } }
 	.tile.none { display: flex; align-items: center; justify-content: center; font: inherit; color: #C9C2B4; background: #FDFBF6; border: 1.5px dashed #E4DAC2; cursor: pointer; }
 	.tile.none:hover { color: #F57832; border-color: #F5C9A8; background: #FFF8F2; }
 	.tile.none .cap { color: #8a7550; background: transparent; padding: 0; left: 0; right: 0; bottom: 8px; text-align: center; }
