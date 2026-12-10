@@ -3,7 +3,7 @@ import { getEvent, listVenues, listEventTypes, getVenue, listParticipantLog, lis
 import { listGurus, listEventGurus, listOpenings } from '$lib/server/gurus.js';
 import { tenderLang } from '$lib/guruTender.js';
 import { getProductBySku } from '$lib/server/mcpProducts.js';
-import { listSignups, signupLink, hostedSignupUrl } from '$lib/server/eventSignups.js';
+import { listSignups, signupLink, hostedSignupUrl, purgeOldSignupsSometimes } from '$lib/server/eventSignups.js';
 import { getTombolaForEvent, listEntriesAdmin, listShoutoutsAdmin } from '$lib/server/tombola.js';
 
 export async function load({ params, parent, platform, url }) {
@@ -35,6 +35,7 @@ export async function load({ params, parent, platform, url }) {
 		: [[], []];
 
 	// Sign-up table may be missing on an environment without migration 0141 → treat as none.
+	await purgeOldSignupsSometimes(db);
 	const signups = await listSignups(db, event.id).catch(() => []);
 
 	return {

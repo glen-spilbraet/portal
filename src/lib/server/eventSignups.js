@@ -123,6 +123,7 @@ export async function getEventBySignupCode(db, code) {
 
 /** Sign up. Returns { ok, first_name } or { error: missing|email|closed|duplicate }. */
 export async function addSignup(db, event, input, userAgent) {
+	await purgeOldSignupsSometimes(db);
 	if (!event.signup_open || event.status === 'cancelled') return { error: 'closed' };
 	const first_name = clean(input.first_name, SIGNUP_LIMITS.name);
 	const last_name = clean(input.last_name, SIGNUP_LIMITS.name);
@@ -139,6 +140,35 @@ export async function addSignup(db, event, input, userAgent) {
 		return { error: 'duplicate' }; // UNIQUE(event_id, email)
 	}
 	return { ok: true, first_name };
+}
+
+// ── Retention ────────────────────────────────────────────────────────────────
+// Sign-ups are deleted 3 months after the event's last day (the website's privacy
+// policy promises this). Pages has no cron, so this runs on activity: every sign-up,
+// opening an event, and the website's events feed (read every ~10 minutes), at most
+// once an hour per worker instance.
+
+export const SIGNUP_RETENTION_MONTHS = 3;
+const PURGE_EVERY_MS = 60 * 60 * 1000;
+let lastPurge = 0;
+
+/** Delete sign-ups of events whose last day is more than 3 months ago. Returns how many. */
+export async function purgeOldSignups(db) {
+	const r = await db.prepare(
+		`DELETE FROM event_signup WHERE event_id IN (
+		   SELECT id FROM event
+		   WHERE COALESCE(NULLIF(end_date, ''), event_date) IS NOT NULL
+		     AND COALESCE(NULLIF(end_date, ''), event_date) < date('now', ?))`
+	).bind(`-${SIGNUP_RETENTION_MONTHS} months`).run();
+	return r.meta?.changes ?? 0;
+}
+
+/** purgeOldSignups at most once an hour; never throws (a missing table must not break a page). */
+export async function purgeOldSignupsSometimes(db) {
+	const now = Date.now();
+	if (now - lastPurge < PURGE_EVERY_MS) return;
+	lastPurge = now;
+	try { await purgeOldSignups(db); } catch (e) { console.error('purgeOldSignups', e); }
 }
 
 export async function listSignups(db, eventId) {
