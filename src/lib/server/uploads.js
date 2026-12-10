@@ -62,3 +62,12 @@ export function hardenServedFile(headers) {
 	const type = (headers.get('Content-Type') ?? '').split(';')[0].trim();
 	if (!INLINE.test(type)) headers.set('Content-Disposition', 'attachment');
 }
+
+/** Where the un-cropped original of a cropped sheet photo is kept:
+ *  <sheet>/<type>/<imageId>.<ext> → <sheet>/source/<imageId>. @param {string} key */
+export function sourceKeyOf(key) {
+	const parts = String(key).split('/');
+	const file = parts.pop() ?? '';
+	parts.pop();
+	return [...parts, 'source', file.replace(/\.[^.]*$/, '')].join('/');
+}

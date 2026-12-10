@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { verifySession } from '$lib/auth.js';
+import { sourceKeyOf } from '$lib/server/uploads.js';
 
 async function checkAuth(cookies, platform) {
 	const token = cookies.get('session');
@@ -18,7 +19,7 @@ export async function DELETE({ params, cookies, platform }) {
 	const { deleteImage } = await import('$lib/db.js');
 	const r2Key = await deleteImage(db, params.imageId);
 	if (r2Key) {
-		await bucket.delete(r2Key);
+		await bucket.delete([r2Key, sourceKeyOf(r2Key)]);
 	}
 
 	return new Response(null, { status: 204 });

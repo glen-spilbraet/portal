@@ -2,7 +2,7 @@ import { json, error } from '@sveltejs/kit';
 import { addImage } from '$lib/db.js';
 import { verifySession } from '$lib/auth.js';
 import { warmImageWidths } from '$lib/server/imageCdn.js';
-import { assertVariantUpload, imageExt, imageType } from '$lib/server/uploads.js';
+import { assertVariantUpload, imageExt, imageType, sourceKeyOf } from '$lib/server/uploads.js';
 
 async function checkAuth(cookies, platform) {
 	const token = cookies.get('session');
@@ -53,6 +53,16 @@ export async function POST({ request, cookies, platform }) {
 	});
 	// Pre-make the shop's image widths (img.spilbraet.dk) in the background.
 	warmImageWidths(platform, r2Key);
+
+	// The un-cropped original the cropper started from, kept so the photo can be
+	// re-cropped later (the editor's recycle button). Key: <sheet>/source/<imageId>.
+	const source = formData.get('source');
+	if (source && typeof source !== 'string' && ['box', 'box_flat', 'content'].includes(type)) {
+		const srcExt = imageExt(source);
+		await bucket.put(sourceKeyOf(r2Key), await source.arrayBuffer(), {
+			httpMetadata: { contentType: source.type || imageType(srcExt) }
+		});
+	}
 
 	if (type === 'box' || type === 'box_flat') {
 		const { updateSheet } = await import('$lib/db.js');
