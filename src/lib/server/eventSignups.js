@@ -29,10 +29,49 @@ export function cleanSignupUrl(v) {
 	}
 }
 
-/** The link people should use for this event (external URL or our page), or null. */
-export function signupLink(event, origin) {
+// ── Where the self-hosted page lives ─────────────────────────────────────────
+// Our sign-up page is shown by the public website (spilbraet.dk / bradspel.se /
+// brettspill.no) when the env var WEBSITE_SIGNUP_ORIGINS names the website for
+// that market, e.g. "dk=https://spilbraet.dk,se=https://bradspel.se,no=https://brettspill.no".
+// Without it (or for a market it doesn't list) the Portal's own /signup/<code> is used.
+// The paths must match the website's routes (website repo: src/lib/menu.js EVENTS_PATH + SIGNUP_PATH).
+
+/** @type {Record<string, string>} */
+const COUNTRY_MARKET = { denmark: 'dk', danmark: 'dk', dk: 'dk', sweden: 'se', sverige: 'se', se: 'se', norway: 'no', norge: 'no', no: 'no' };
+/** The website market of a venue country; unknown counts as Denmark (same rule as the website). */
+export const marketOfCountry = (/** @type {string | null | undefined} */ country) => COUNTRY_MARKET[String(country ?? '').trim().toLowerCase()] ?? 'dk';
+export const WEBSITE_SIGNUP_PATH = { dk: 'kommende-events/tilmelding', se: 'kommande-evenemang/anmalan', no: 'kommende-arrangementer/pamelding' };
+
+/** @param {any} env @returns {Record<string, string>} market → origin */
+export function websiteOrigins(env) {
+	/** @type {Record<string, string>} */
+	const out = {};
+	for (const part of String(env?.WEBSITE_SIGNUP_ORIGINS ?? '').split(',')) {
+		const m = /^\s*(dk|se|no)\s*=\s*(https?:\/\/[^\s/]+)\/?\s*$/i.exec(part);
+		if (m) out[m[1].toLowerCase()] = m[2];
+	}
+	return out;
+}
+
+/**
+ * Our sign-up page for a code: on the website of the venue's market when configured,
+ * else the Portal's own page.
+ * @param {string} code @param {string | null | undefined} country @param {string} portalOrigin @param {any} env
+ */
+export function hostedSignupUrl(code, country, portalOrigin, env) {
+	const market = marketOfCountry(country);
+	const site = websiteOrigins(env)[market];
+	return site ? `${site}/${WEBSITE_SIGNUP_PATH[/** @type {'dk'|'se'|'no'} */ (market)]}/${code}/` : `${portalOrigin}/signup/${code}`;
+}
+
+/**
+ * The link people should use for this event (external URL or our page), or null.
+ * @param {any} event needs signup_mode/url/code and venue_country
+ * @param {string} portalOrigin @param {any} env
+ */
+export function signupLink(event, portalOrigin, env) {
 	if (event?.signup_mode === 'external') return event.signup_url || null;
-	if (event?.signup_mode === 'hosted' && event.signup_code) return `${origin}/signup/${event.signup_code}`;
+	if (event?.signup_mode === 'hosted' && event.signup_code) return hostedSignupUrl(event.signup_code, event.venue_country, portalOrigin, env);
 	return null;
 }
 

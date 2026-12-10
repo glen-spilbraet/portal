@@ -49,7 +49,7 @@
 	});
 
 	let busy = $state(false);
-	const v = $derived(form?.values ?? {});
+	const v = $derived(/** @type {Record<string, string>} */ (form?.values ?? {}));
 </script>
 
 <svelte:head>

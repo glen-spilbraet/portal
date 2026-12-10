@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { getEventByToken } from '$lib/server/events.js';
 import { getProductBySku } from '$lib/server/mcpProducts.js';
 import { getBadgesForSkus } from '$lib/server/awards.js';
-import { listSignups } from '$lib/server/eventSignups.js';
+import { listSignups, hostedSignupUrl } from '$lib/server/eventSignups.js';
 
 // Public venue page — the unguessable share token is the authorisation.
 export async function load({ params, platform, url }) {
@@ -21,7 +21,7 @@ export async function load({ params, platform, url }) {
 	// Our own sign-up page: the venue gets the link to share + how many signed up (no names).
 	const hosted = event.signup_mode === 'hosted' && event.signup_code;
 	const signup = hosted
-		? { url: `${url.origin}/signup/${event.signup_code}`, open: !!event.signup_open, count: (await listSignups(db, event.id).catch(() => [])).length }
+		? { url: hostedSignupUrl(event.signup_code, event.venue_country, url.origin, platform?.env), open: !!event.signup_open, count: (await listSignups(db, event.id).catch(() => [])).length }
 		: null;
 
 	// Public page: internal notes stay internal.

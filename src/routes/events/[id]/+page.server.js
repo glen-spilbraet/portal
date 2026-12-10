@@ -3,7 +3,7 @@ import { getEvent, listVenues, listEventTypes, getVenue, listParticipantLog, lis
 import { listGurus, listEventGurus, listOpenings } from '$lib/server/gurus.js';
 import { tenderLang } from '$lib/guruTender.js';
 import { getProductBySku } from '$lib/server/mcpProducts.js';
-import { listSignups, signupLink } from '$lib/server/eventSignups.js';
+import { listSignups, signupLink, hostedSignupUrl } from '$lib/server/eventSignups.js';
 import { getTombolaForEvent, listEntriesAdmin, listShoutoutsAdmin } from '$lib/server/tombola.js';
 
 export async function load({ params, parent, platform, url }) {
@@ -55,7 +55,7 @@ export async function load({ params, parent, platform, url }) {
 		tombolaEntries,
 		tombolaShoutouts,
 		signups,
-		hostedSignupUrl: event.signup_code ? `${url.origin}/signup/${event.signup_code}` : null,
-		signupLink: signupLink(event, url.origin),
+		hostedSignupUrl: event.signup_code ? hostedSignupUrl(event.signup_code, event.venue_country, url.origin, platform?.env) : null,
+		signupLink: signupLink(event, url.origin, platform?.env),
 	};
 }

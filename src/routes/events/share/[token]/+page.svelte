@@ -92,6 +92,7 @@
 	}
 	let signupCopied = $state(false);
 	function copySignup() {
+		if (!data.signup) return;
 		navigator.clipboard?.writeText(data.signup.url);
 		signupCopied = true; setTimeout(() => (signupCopied = false), 1500);
 	}
