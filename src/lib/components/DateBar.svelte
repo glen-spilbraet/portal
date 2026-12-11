@@ -1,5 +1,6 @@
 <script>
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 
 	// Shared sticky date picker for Stats + Product. Navigates within the current
 	// route (period/from/to) and writes a `statsRange` cookie so the selection
@@ -34,6 +35,41 @@
 		if (!last_run || ageMs > STALE_MS) return { cls: 'warn', label: `Stale · ${relTime(last_run)}`, title: `Data may be stale (no recent sync).\nLast run: ${absolute}${count}` };
 		return { cls: 'ok', label: `Updated ${relTime(last_run)}`, title: `Sales data as of ${absolute}${count}` };
 	});
+
+	// ── Admin: sync now ───────────────────────────────────────────────────────
+	// Runs the nightly sync's steps one request at a time, then reloads the
+	// page data (caches are keyed on the sync time, so they refresh by themselves).
+	const isAdmin = $derived(page.data?.user?.role === 'admin');
+	const SYNC_STEPS = [['deals', 'Deals'], ['changes', 'Changes'], ['forecast', 'Forecast'], ['lines', 'Line items']];
+	let syncing = $state(false);
+	let syncStep = $state(0);
+	let syncError = $state('');
+	async function syncNow() {
+		if (syncing) return;
+		syncing = true;
+		syncError = '';
+		/** @type {string | null} */
+		let since = null;
+		try {
+			for (let i = 0; i < SYNC_STEPS.length; i++) {
+				syncStep = i;
+				const [step, label] = SYNC_STEPS[i];
+				const res = await fetch('/api/admin/sales-sync', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ step, since }),
+				});
+				const body = await res.json().catch(() => ({}));
+				if (!res.ok) throw new Error(body.message || `${label} failed (${res.status})`);
+				if (step === 'deals') since = body.since ?? null;
+			}
+			await invalidateAll();
+		} catch (e) {
+			syncError = e instanceof Error ? e.message : String(e);
+		} finally {
+			syncing = false;
+		}
+	}
 
 	let scrollY = $state(0);
 	const isQuickSelected = $derived(selected !== 'custom');
@@ -90,9 +126,16 @@
 <div class="date-bar" class:scrolled={scrollY > 4}>
 	<div class="date-bar-inner">
 		{#if fresh}
+		<div class="fresh-wrap">
 			<div class="freshness {fresh.cls}" title={fresh.title}>
 				<span class="dot"></span>{fresh.label}
 			</div>
+		{#if isAdmin}
+			<button type="button" class="sync-btn" class:err={syncError} onclick={syncNow} disabled={syncing} title={syncError || 'Sync sales data from HubSpot now'}>
+				{#if syncing}<span class="spinner dark" aria-hidden="true"></span>{SYNC_STEPS[syncStep][1]} {syncStep + 1}/{SYNC_STEPS.length}{:else if syncError}Sync failed · Retry{:else}Sync now{/if}
+			</button>
+		{/if}
+		</div>
 		{/if}
 		<div class="range-controls" class:busy aria-busy={busy}>
 			<select class="quick-select" class:active={isQuickSelected} aria-label="Quick select" onchange={pickQuick} disabled={busy}>
@@ -142,7 +185,7 @@
 	.range-controls.busy { opacity: 0.75; }
 
 	/* Data freshness chip — floats left, controls stay right. */
-	.freshness { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 100px; white-space: nowrap; cursor: default; }
+	.freshness { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 100px; white-space: nowrap; cursor: default; }
 	.freshness .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 	.freshness.ok   { background: #EAF7EF; color: #16794C; }
 	.freshness.ok .dot   { background: #16794C; }
@@ -152,7 +195,17 @@
 	.freshness.bad .dot  { background: #C4381B; }
 	.freshness.run  { background: #F4F4F5; color: #52525B; }
 	.freshness.run .dot  { background: #A1A1AA; }
-	@media (max-width: 640px) { .freshness { display: none; } }
+	.fresh-wrap { margin-right: auto; display: inline-flex; align-items: center; }
+	.sync-btn {
+		margin-left: 8px; display: inline-flex; align-items: center; gap: 6px;
+		font-family: inherit; font-size: 12px; font-weight: 700; color: #524431;
+		background: #fff; border: 1px solid var(--border); border-radius: 100px; padding: 3px 11px; cursor: pointer; white-space: nowrap;
+	}
+	.sync-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+	.sync-btn:disabled { cursor: progress; color: #9A8C74; }
+	.sync-btn.err { border-color: #F1B5A8; color: #C4381B; }
+	.spinner.dark { border-color: rgba(82, 68, 49, 0.25); border-top-color: #524431; }
+	@media (max-width: 640px) { .fresh-wrap { display: none; } }
 	.range-controls.busy .quick-select,
 	.range-controls.busy .date-input { cursor: progress; }
 	.quick-select:disabled,
