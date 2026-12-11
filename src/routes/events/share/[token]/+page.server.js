@@ -21,7 +21,7 @@ export async function load({ params, platform, url }) {
 	// Our own sign-up page: the venue gets the link to share + how many signed up (no names).
 	const hosted = event.signup_mode === 'hosted' && event.signup_code;
 	const signup = hosted
-		? { url: hostedSignupUrl(event.signup_code, event.venue_country, url.origin, platform?.env), open: !!event.signup_open, count: (await listSignups(db, event.id).catch(() => [])).length }
+		? { url: hostedSignupUrl(event.signup_code, event.venue_country, url.origin, platform?.env), open: !!event.signup_open, max: event.max_participants ?? null, count: (await listSignups(db, event.id).catch(() => [])).length }
 		: null;
 
 	// Public page: internal notes stay internal.

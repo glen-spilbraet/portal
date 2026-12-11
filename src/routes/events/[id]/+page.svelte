@@ -446,9 +446,18 @@
 		try {
 			const r = await fetch(`/api/events/${data.event.id}/signup`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
 			const j = await r.json().catch(() => ({}));
-			if (!r.ok) { alert(j.error === 'url' ? 'That link doesn’t look like a web address.' : 'Could not save the sign-up settings.'); return; }
+			if (!r.ok) { alert(j.error === 'url' ? 'That link doesn’t look like a web address.' : j.error === 'max' ? 'Max participants must be a whole number of at least 1.' : 'Could not save the sign-up settings.'); return; }
 			await invalidateAll();
 		} finally { suBusy = false; }
+	}
+	let suMax = $state(data.event.max_participants ?? '');
+	$effect(() => { suMax = data.event.max_participants ?? ''; });
+	const suFull = $derived(data.event.max_participants != null && data.signups.length >= data.event.max_participants);
+	function saveMax() {
+		const v = String(suMax ?? '').trim();
+		if (v === String(data.event.max_participants ?? '')) return;
+		if (v && !(Number.isInteger(Number(v)) && Number(v) >= 1)) { alert('Max participants must be a whole number of at least 1.'); suMax = data.event.max_participants ?? ''; return; }
+		putSignup({ max: v === '' ? null : Number(v) });
 	}
 	function saveSignupUrl() {
 		if ((suUrl.trim() || null) === (data.event.signup_url ?? null)) return;
@@ -642,8 +651,9 @@
 						<span class="pill-sm">External</span>
 						<span class="sum-txt">{data.event.signup_url ? data.event.signup_url.replace(/^https?:\/\//, '') : 'No link yet'}</span>
 					{:else}
-						<span class="pill-sm" class:open={!!data.event.signup_open}>{data.event.signup_open ? 'Open' : 'Closed'}</span>
-						<span class="sum-txt"><b>{data.signups.length}</b> signed up</span>
+						{#if suFull}<span class="pill-sm full">Full</span>
+						{:else}<span class="pill-sm" class:open={!!data.event.signup_open}>{data.event.signup_open ? 'Open' : 'Closed'}</span>{/if}
+						<span class="sum-txt"><b>{data.signups.length}</b>{#if data.event.max_participants != null}/{data.event.max_participants}{/if} signed up</span>
 					{/if}
 				{/snippet}
 				{#snippet signupActions()}
@@ -657,6 +667,11 @@
 							<button role="radio" aria-checked={(data.event.signup_mode ?? null) === m} class="su-mode" class:sel={(data.event.signup_mode ?? null) === m} disabled={suBusy} onclick={() => putSignup({ mode: m })}>{label}</button>
 						{/each}
 					</div>
+					{#if data.event.signup_mode}
+						<label class="su-max">Max participants
+							<input type="number" min="1" step="1" placeholder="No limit" bind:value={suMax} onblur={saveMax} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+						</label>
+					{/if}
 					{#if data.event.signup_mode === 'external'}
 						<div class="su-row">
 							<input class="su-input" type="url" placeholder="https://…" bind:value={suUrl} onblur={saveSignupUrl} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
@@ -689,7 +704,7 @@
 						{/if}
 					{/if}
 				{/snippet}
-				{@render section('signup', 'Sign-up', data.event.signup_mode === 'hosted' ? data.signups.length : null, 'Where people sign up for the event: the venue’s own page (external link) or our sign-up page (first name, last name, email, phone). The link is also sent to the website’s events page. Sign-ups are deleted automatically 3 months after the event.', signupSum, signupActions, signupBody)}
+				{@render section('signup', 'Sign-up', data.event.signup_mode === 'hosted' ? (data.event.max_participants != null ? `${data.signups.length}/${data.event.max_participants}` : data.signups.length) : null, 'Where people sign up for the event: the venue’s own page (external link) or our sign-up page (first name, last name, email, phone). The link is also sent to the website’s events page. Sign-ups are deleted automatically 3 months after the event. Max participants: our page stops taking sign-ups at the limit; the website gets the limit and the number signed up.', signupSum, signupActions, signupBody)}
 
 				{#snippet tenderSum()}
 					{#if data.openings.length === 0 && tenderStats.invited === 0}<span class="sum-empty">No openings</span>
@@ -1394,6 +1409,9 @@
 	.su-modes { display: inline-flex; gap: 4px; padding: 3px; background: #F4F4F5; border-radius: 10px; margin-bottom: 12px; }
 	.su-mode { border: 0; background: transparent; font-family: inherit; font-size: 12.5px; font-weight: 600; color: #52525B; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
 	.su-mode.sel { background: white; color: #18181B; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+	.su-max { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px 12px; font-size: 12.5px; font-weight: 600; color: #52525B; }
+	.su-max input { width: 100px; }
+	.pill-sm.full { background: #FEF3C7; color: #B45309; }
 	.su-row { display: flex; gap: 6px; align-items: center; margin-bottom: 12px; }
 	.su-input { flex: 1; min-width: 0; }
 	.su-del { text-align: right; width: 1%; }

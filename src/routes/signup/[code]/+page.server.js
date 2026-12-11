@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { getEventBySignupCode, addSignup, hostedSignupUrl } from '$lib/server/eventSignups.js';
+import { getEventBySignupCode, addSignup, hostedSignupUrl, isFull } from '$lib/server/eventSignups.js';
 import { tenderLang } from '$lib/guruTender.js';
 
 // Public sign-up page for an event (/signup/<code>); the code is the only key.
@@ -19,6 +19,7 @@ export async function load({ params, platform, url }) {
 	return {
 		lang: tenderLang(ev.venue_country),
 		open: !!ev.signup_open && ev.status !== 'cancelled',
+		full: isFull(ev),
 		event: {
 			title: ev.title || '',
 			date: ev.event_date, end_date: ev.end_date, start_time: ev.start_time, end_time: ev.end_time,
@@ -34,7 +35,7 @@ export const actions = {
 		const values = { first_name: f.first_name, last_name: f.last_name, email: f.email, phone: f.phone };
 		if (f.website) return { done: true, first_name: String(f.first_name ?? '') }; // honeypot: bots fill every field
 		const r = await addSignup(db, ev, values, request.headers.get('user-agent'));
-		if (r.error) return fail(r.error === 'closed' ? 409 : 400, { error: r.error, values });
+		if (r.error) return fail(r.error === 'closed' || r.error === 'full' ? 409 : 400, { error: r.error, values });
 		return { done: true, first_name: r.first_name };
 	},
 };
