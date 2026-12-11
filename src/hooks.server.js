@@ -5,6 +5,7 @@ import { logError, describe, newRef, rawDb } from '$lib/server/errorLog.js';
 import { perfActive, recordRequest } from '$lib/server/perfLog.js';
 import { verifySession } from '$lib/auth.js';
 import { gate, sessionSecret } from '$lib/server/access.js';
+import { notifyWebsite } from '$lib/server/websiteNotify.js';
 
 /** Signed-in user's email for the error log (null if anonymous). @param {import('@sveltejs/kit').RequestEvent} event */
 async function userOf(event) {
@@ -79,6 +80,10 @@ async function shopTarget(event) {
 	return null;
 }
 
+// Changes the website's events pages show (the events feed, sign-up pages): after one of these
+// succeeds the website is told at once (websiteNotify.js). Matched on the route, not the path.
+const WEBSITE_EVENT_ROUTES = /^\/api\/events(\/\[id\](\/(skus|signup|signups\/\[sid\]))?|\/(types|venues)(\/\[id\])?)?$|^\/api\/shop\/events\/signup\/\[code\]$|^\/signup\/\[code\]$/;
+
 // Edits under these paths change report Initiatives (see below).
 const INITIATIVE_PATHS = /^\/(api\/)?(awards|events|initiatives|admin\/publishers|admin\/series)(\/|$)/;
 
@@ -124,6 +129,12 @@ export async function handle({ event, resolve }) {
 		const work = bumpDataVersion(platform.env.DB, 'initiatives').catch((e) => console.warn('initiatives version bump failed', e));
 		const ctx = /** @type {any} */ (platform).context;
 		if (ctx?.waitUntil) ctx.waitUntil(work); else await work;
+	}
+
+	// Event changes the website shows → tell it now, so its cached events pages refresh at once.
+	if (!['GET', 'HEAD', 'OPTIONS'].includes(event.request.method) && response.status < 400
+		&& event.route.id && WEBSITE_EVENT_ROUTES.test(event.route.id)) {
+		await notifyWebsite(platform, { type: 'events' }).catch((e) => console.warn('website notify failed', e));
 	}
 
 	const locals = /** @type {any} */ (event.locals);
