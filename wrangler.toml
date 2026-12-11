@@ -18,6 +18,8 @@ database_id = "2dca2f5d-21fd-4515-ba49-d5970c249571"
 # Production. Event sign-up pages live on the website (see eventSignups.js).
 [vars]
 WEBSITE_SIGNUP_ORIGINS = "dk=https://spilbraet.dk,se=https://bradspel.se,no=https://brettspill.no"
+# Event changes are pushed to both website environments (both read this production Portal); see websiteNotify.js.
+WEBSITE_WEBHOOK_URLS = "https://spilbraet.dk/api/portal-webhook,https://dev.spilbraet.dk/api/portal-webhook"
 
 [env.preview.vars]
 ENVIRONMENT = "dev"
