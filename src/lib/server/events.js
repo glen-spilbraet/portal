@@ -119,7 +119,8 @@ export async function setEventTypeWebsite(db, id, show) {
 export async function listWebsiteEvents(db, today, origin, env) {
 	const { results: events = [] } = await db.prepare(
 		`SELECT e.id, e.title, e.status, e.event_date, e.end_date, e.start_time, e.end_time, e.entry_fee, e.entry_fee_currency,
-		        e.signup_mode, e.signup_url, e.signup_code, e.signup_open,
+		        e.signup_mode, e.signup_url, e.signup_code, e.signup_open, e.max_participants,
+		        (SELECT COUNT(*) FROM event_signup s WHERE s.event_id = e.id) AS signed_up,
 		        t.id AS type_id, t.name AS type_name,
 		        v.name AS venue_name, v.address AS venue_address, v.city AS venue_city, v.country AS venue_country
 		 FROM event e JOIN event_type t ON t.id = e.type_id LEFT JOIN venue v ON v.id = e.venue_id
@@ -133,7 +134,12 @@ export async function listWebsiteEvents(db, today, origin, env) {
 		 WHERE e.status IN ('planned', 'confirmed') AND s.show_on_website = 1 ORDER BY s.sort, s.sku`
 	).all();
 	const clean = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-	return events.map((e) => ({
+	return events.map((e) => {
+		const link = signupLink(e, origin, env);
+		const hosted = !!link && e.signup_mode === 'hosted';
+		// We only count sign-ups on our own page; the venue's page keeps its own count.
+		const full = hosted && e.max_participants != null && e.signed_up >= e.max_participants;
+		return {
 		id: e.id,
 		title: clean(e.title),
 		status: e.status,
@@ -145,11 +151,15 @@ export async function listWebsiteEvents(db, today, origin, env) {
 		entry_fee: e.entry_fee ?? null,
 		entry_fee_currency: e.entry_fee == null ? null : e.entry_fee_currency,
 		venue: e.venue_name ? { name: e.venue_name, address: clean(e.venue_address), city: clean(e.venue_city), country: clean(e.venue_country) } : null,
-		// Always the link when there is one (the venue's page or ours); our page can be closed.
-		signup_url: signupLink(e, origin, env),
-		signup_open: signupLink(e, origin, env) ? (e.signup_mode === 'hosted' ? !!e.signup_open : true) : null,
+		// Always the link when there is one (the venue's page or ours); our page can be closed or full.
+		signup_url: link,
+		signup_open: link ? (hosted ? !!e.signup_open && !full : true) : null,
+		signup_full: link ? full : null,
+		max_participants: e.max_participants ?? null,
+		signed_up: hosted ? e.signed_up : null,
 		skus: skus.filter((s) => s.event_id === e.id).map((s) => s.sku)
-	}));
+		};
+	});
 }
 
 export async function deleteEventType(db, id) {

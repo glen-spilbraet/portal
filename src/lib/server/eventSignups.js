@@ -96,6 +96,11 @@ export async function setSignupSettings(db, eventId, patch) {
 		sets.push('signup_url = ?'); vals.push(url);
 	}
 	if ('open' in patch) { sets.push('signup_open = ?'); vals.push(patch.open ? 1 : 0); }
+	if ('max' in patch) {
+		const max = patch.max === '' || patch.max == null ? null : Number(patch.max);
+		if (max !== null && (!Number.isInteger(max) || max < 1 || max > 100000)) return { error: 'max' };
+		sets.push('max_participants = ?'); vals.push(max);
+	}
 	if (sets.length) await db.prepare(`UPDATE event SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, eventId).run();
 
 	if (patch.mode === 'hosted' && !ev.signup_code) {
@@ -114,14 +119,21 @@ export async function setSignupSettings(db, eventId, patch) {
 /** Event (+ venue) behind a public sign-up code — only while it is self-hosted. */
 export async function getEventBySignupCode(db, code) {
 	return db.prepare(
-		`SELECT e.id, e.title, e.event_date, e.end_date, e.start_time, e.end_time, e.status, e.signup_open,
+		`SELECT e.id, e.title, e.event_date, e.end_date, e.start_time, e.end_time, e.status, e.signup_open, e.max_participants,
+		        (SELECT COUNT(*) FROM event_signup s WHERE s.event_id = e.id) AS signed_up,
 		        v.name AS venue_name, v.address AS venue_address, v.city AS venue_city, v.country AS venue_country
 		 FROM event e LEFT JOIN venue v ON v.id = e.venue_id
 		 WHERE e.signup_code = ? AND e.signup_mode = 'hosted'`
 	).bind(String(code ?? '').toUpperCase()).first();
 }
 
-/** Sign up. Returns { ok, first_name } or { error: missing|email|closed|duplicate }. */
+/**
+ * Is the event full? Needs max_participants and signed_up (our sign-ups) on the row.
+ * @param {{ max_participants?: number | null, signed_up?: number | null }} e
+ */
+export const isFull = (e) => e.max_participants != null && (e.signed_up ?? 0) >= e.max_participants;
+
+/** Sign up. Returns { ok, first_name } or { error: missing|email|phone|closed|duplicate|full }. */
 export async function addSignup(db, event, input, userAgent) {
 	await purgeOldSignupsSometimes(db);
 	if (!event.signup_open || event.status === 'cancelled') return { error: 'closed' };
@@ -132,13 +144,21 @@ export async function addSignup(db, event, input, userAgent) {
 	if (!first_name || !last_name || !email || !phone) return { error: 'missing' };
 	if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'email' };
 	if (!/^\+?[\d\s\-().]{6,}$/.test(phone)) return { error: 'phone' };
+	const dupe = await db.prepare('SELECT 1 FROM event_signup WHERE event_id = ? AND email = ?').bind(event.id, email).first();
+	if (dupe) return { error: 'duplicate' };
+	let r;
 	try {
-		await db.prepare(
-			`INSERT INTO event_signup (id, event_id, first_name, last_name, email, phone, user_agent) VALUES (?,?,?,?,?,?,?)`
+		// One statement, so two people taking the last spot at once can't both get it.
+		r = await db.prepare(
+			`INSERT INTO event_signup (id, event_id, first_name, last_name, email, phone, user_agent)
+			 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+			 WHERE (SELECT max_participants FROM event WHERE id = ?2) IS NULL
+			    OR (SELECT COUNT(*) FROM event_signup WHERE event_id = ?2) < (SELECT max_participants FROM event WHERE id = ?2)`
 		).bind(uid(), event.id, first_name, last_name, email, phone, String(userAgent ?? '').slice(0, 250)).run();
 	} catch {
-		return { error: 'duplicate' }; // UNIQUE(event_id, email)
+		return { error: 'duplicate' }; // UNIQUE(event_id, email) race
 	}
+	if (!r.meta?.changes) return { error: 'full' };
 	return { ok: true, first_name };
 }
 

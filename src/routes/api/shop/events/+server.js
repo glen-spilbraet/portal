@@ -16,7 +16,10 @@ import { purgeOldSignupsSometimes } from '$lib/server/eventSignups.js';
  *       entry_fee, entry_fee_currency, // null = not stated
  *       venue: { name, address, city, country } | null,
  *       signup_url,                    // where to sign up (the venue's page or ours), or null
- *       signup_open,                   // false = our page is closed for sign-ups; null when no link
+ *       signup_open,                   // false = our page is closed or full; null when no link
+ *       signup_full,                   // true = our page has reached max_participants; null when no link
+ *       max_participants,              // null = no limit
+ *       signed_up,                     // sign-ups on our page; null for the venue's own page or no link
  *       skus: ['LPFI403', …] }] }      // featured products, in order
  *
  * Nothing internal is included (notes, contacts, participants, share token).

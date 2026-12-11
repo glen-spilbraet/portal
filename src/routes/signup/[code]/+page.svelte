@@ -6,35 +6,35 @@
 		da: {
 			title: 'Tilmelding', first: 'Fornavn', last: 'Efternavn', email: 'E-mail', phone: 'Telefonnummer',
 			submit: 'Tilmeld', sending: 'Sender…', done: 'Tak, {name}! Du er tilmeldt.', doneSub: 'Vi glæder os til at se dig.',
-			closed: 'Tilmeldingen er lukket.', missing: 'Udfyld venligst alle felter.', badEmail: 'Tjek venligst e-mailadressen.',
+			closed: 'Tilmeldingen er lukket.', full: 'Eventet er fuldt booket.', missing: 'Udfyld venligst alle felter.', badEmail: 'Tjek venligst e-mailadressen.',
 			badPhone: 'Tjek venligst telefonnummeret.', duplicate: 'Denne e-mail er allerede tilmeldt.', failed: 'Noget gik galt — prøv igen.',
 			privacy: 'Vi bruger kun dine oplysninger i forbindelse med dette event.',
 		},
 		sv: {
 			title: 'Anmälan', first: 'Förnamn', last: 'Efternamn', email: 'E-post', phone: 'Telefonnummer',
 			submit: 'Anmäl mig', sending: 'Skickar…', done: 'Tack, {name}! Du är anmäld.', doneSub: 'Vi ser fram emot att träffa dig.',
-			closed: 'Anmälan är stängd.', missing: 'Fyll i alla fält.', badEmail: 'Kontrollera e-postadressen.',
+			closed: 'Anmälan är stängd.', full: 'Evenemanget är fullbokat.', missing: 'Fyll i alla fält.', badEmail: 'Kontrollera e-postadressen.',
 			badPhone: 'Kontrollera telefonnumret.', duplicate: 'Den här e-postadressen är redan anmäld.', failed: 'Något gick fel — försök igen.',
 			privacy: 'Vi använder bara dina uppgifter i samband med detta event.',
 		},
 		no: {
 			title: 'Påmelding', first: 'Fornavn', last: 'Etternavn', email: 'E-post', phone: 'Telefonnummer',
 			submit: 'Meld meg på', sending: 'Sender…', done: 'Takk, {name}! Du er påmeldt.', doneSub: 'Vi gleder oss til å se deg.',
-			closed: 'Påmeldingen er stengt.', missing: 'Fyll ut alle feltene.', badEmail: 'Sjekk e-postadressen.',
+			closed: 'Påmeldingen er stengt.', full: 'Arrangementet er fullbooket.', missing: 'Fyll ut alle feltene.', badEmail: 'Sjekk e-postadressen.',
 			badPhone: 'Sjekk telefonnummeret.', duplicate: 'Denne e-postadressen er allerede påmeldt.', failed: 'Noe gikk galt — prøv igjen.',
 			privacy: 'Vi bruker kun opplysningene dine i forbindelse med dette eventet.',
 		},
 		en: {
 			title: 'Sign up', first: 'First name', last: 'Last name', email: 'Email', phone: 'Phone number',
 			submit: 'Sign up', sending: 'Sending…', done: 'Thanks, {name}! You’re signed up.', doneSub: 'We look forward to seeing you.',
-			closed: 'Sign-up is closed.', missing: 'Please fill in all fields.', badEmail: 'Please check the email address.',
+			closed: 'Sign-up is closed.', full: 'This event is fully booked.', missing: 'Please fill in all fields.', badEmail: 'Please check the email address.',
 			badPhone: 'Please check the phone number.', duplicate: 'This email is already signed up.', failed: 'Something went wrong — please try again.',
 			privacy: 'We only use your details in connection with this event.',
 		},
 	};
 	const t = $derived(T[data.lang] ?? T.en);
 	const LOCALE = { da: 'da-DK', sv: 'sv-SE', no: 'nb-NO', en: 'en-GB' };
-	const ERR = { missing: 'missing', email: 'badEmail', phone: 'badPhone', duplicate: 'duplicate', closed: 'closed' };
+	const ERR = { missing: 'missing', email: 'badEmail', phone: 'badPhone', duplicate: 'duplicate', closed: 'closed', full: 'full' };
 
 	function fmtDate(d) {
 		if (!d) return '';
@@ -71,6 +71,8 @@
 				<p class="done-title">{t.done.replace('{name}', form.first_name)}</p>
 				<p class="done-sub">{t.doneSub}</p>
 			</div>
+		{:else if data.full || form?.error === 'full'}
+			<p class="closed">{t.full}</p>
 		{:else if !data.open || form?.error === 'closed'}
 			<p class="closed">{t.closed}</p>
 		{:else}

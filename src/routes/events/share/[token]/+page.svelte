@@ -133,7 +133,7 @@
 			<div class="pcard">
 				<div class="pcard-text">
 					<h2>Sign-up link</h2>
-					<p class="section-sub">{data.signup.open ? `Share this link so guests can sign up. ${data.signup.count} signed up so far.` : `Sign-up is closed. ${data.signup.count} signed up.`}</p>
+					<p class="section-sub">{data.signup.max != null && data.signup.count >= data.signup.max ? `Fully booked: ${data.signup.count} of ${data.signup.max} signed up.` : data.signup.open ? `Share this link so guests can sign up. ${data.signup.count}${data.signup.max != null ? ` of ${data.signup.max}` : ''} signed up so far.` : `Sign-up is closed. ${data.signup.count} signed up.`}</p>
 				</div>
 				<div class="prow">
 					<input class="su-link" readonly value={data.signup.url} onfocus={(e) => e.currentTarget.select()} />
