@@ -17,13 +17,17 @@
  *       ?since=2025       full refresh from that year onward
  *       ?incremental=1    sweep deals modified since last run (?modifiedSince=ISO to override)
  *       ?reconcile=1      full re-sync of all years
- *       ?stock=1          Rackbeat stock + data fields → sales_sheets now (also hourly cron);
+ *       ?stock=1          Rackbeat stock + data fields → sales_sheets now (also the 10-minute cron);
  *                         &dry=1 previews without writing, &chunk=N game-field slice size
  */
 
 const HS = 'https://api.hubapi.com';
 const MONTHLY_CRON = '0 3 1 * *';
-const STOCK_CRON = '15 * * * *';
+// Every 10 minutes (:05, :15 … :55): Rackbeat stock + barred → sheets. Only the
+// :15 run also reads the next slice of game fields (one Rackbeat call per product).
+const STOCK_CRON = '5-55/10 * * * *';
+/** Game-field slice for a stock run at this time: the full slice once an hour (:15), else none. */
+const stockRunChunk = (scheduledTime) => (new Date(scheduledTime ?? Date.now()).getUTCMinutes() === 15 ? FIELD_CHUNK : 0);
 
 /** Shift a YYYY-MM-DD string by n days (UTC). */
 function addDaysYmd(s, n) {
@@ -78,10 +82,10 @@ function hsYmd(v) {
 
 export default {
 	async scheduled(event, env, ctx) {
-		// Hourly Rackbeat stock → Sales Sheets. Kept apart from the sales-sync
-		// alerting (that checks sales_sync_meta and would re-alert every hour).
+		// Rackbeat stock → Sales Sheets, every 10 minutes. Kept apart from the sales-sync
+		// alerting (that checks sales_sync_meta and would re-alert every run).
 		if (event?.cron === STOCK_CRON) {
-			ctx.waitUntil(syncRackbeatStock(env));
+			ctx.waitUntil(syncRackbeatStock(env, { chunk: stockRunChunk(event.scheduledTime) }));
 			return;
 		}
 		ctx.waitUntil(runScheduledWithAlert(event, env));

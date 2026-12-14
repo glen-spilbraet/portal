@@ -2,10 +2,11 @@ import { json, error } from '@sveltejs/kit';
 import { requireShopKey } from '$lib/server/shopFeedAuth.js';
 
 /**
- * GET /api/shop/stock — Rackbeat stock per sheet SKU, from the hourly
- * Rackbeat → Sales Sheets mirror (hubspot-sales-sync worker, :15 every hour;
- * sales_sheets.rb_*, migration 0120). The B2B shop reads it once an hour so
- * its in / low / out stock is never more than ~1 hour behind Rackbeat.
+ * GET /api/shop/stock — Rackbeat stock per sheet SKU, from the Rackbeat →
+ * Sales Sheets mirror (hubspot-sales-sync worker, every 10 minutes at :05,
+ * :15 … :55; sales_sheets.rb_*, migration 0120). The B2B shop reads it four
+ * minutes after each run, so its in / low / out stock is at most ~15 minutes
+ * behind Rackbeat.
  *
  * `as_of` / `status` = the mirror's last run (rb_sync_meta id 1): the shop
  * applies nothing older than its own nightly Rackbeat product sync, and
