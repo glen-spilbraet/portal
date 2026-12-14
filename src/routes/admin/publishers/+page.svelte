@@ -351,11 +351,12 @@
 			{:else}
 				<datalist id="pub-names">{#each data.allNames as n}<option value={n}></option>{/each}</datalist>
 				<table class="um-table">
-					<thead><tr><th>Prefix</th><th class="num">Lines</th><th class="num">Revenue</th><th>Publisher</th></tr></thead>
+					<thead><tr><th>Prefix</th><th class="num">Sheets</th><th class="num">Lines</th><th class="num">Revenue</th><th>Publisher</th></tr></thead>
 					<tbody>
 						{#each data.unmapped as u (u.prefix)}
 							<tr>
 								<td class="pfx">{u.prefix}</td>
+								<td class="num" class:zero={!u.sheets}>{numFmt.format(u.sheets)}</td>
 								<td class="num">{numFmt.format(u.lines)}</td>
 								<td class="num">{dkkFmt(u.dkk)}</td>
 								<td class="assign">
@@ -451,6 +452,7 @@
 	.um-table th { text-align: left; color: #A1A1AA; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 	.um-table td { padding: 7px 8px; border-bottom: 1px solid #F5EDD8; }
 	.um-table td.pfx { font-weight: 800; }
+	.um-table td.zero { color: #A1A1AA; }
 	.assign { display: flex; gap: 6px; }
 	.lic-list { border: 1px solid var(--border); border-radius: 10px; max-height: 50vh; overflow-y: auto; }
 	.lic-group { border-bottom: 1px solid #F5EDD8; }

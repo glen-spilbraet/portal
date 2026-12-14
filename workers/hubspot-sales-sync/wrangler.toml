@@ -9,8 +9,9 @@ enabled = true
 # deals modified since the last run (corrections to older deals).
 # Monthly (1st, 03:00 UTC): full reconcile of all years (catches deletions/un-wins).
 [triggers]
-# Hourly (:15): Rackbeat stock → sales_sheets.rb_* in both app DBs.
-crons = ["30 4 * * *", "0 3 1 * *", "15 * * * *"]
+# Every 10 minutes (:05, :15 … :55): Rackbeat stock + barred → sales_sheets.rb_*
+# in both app DBs (12 Rackbeat calls); the :15 run also reads game fields.
+crons = ["30 4 * * *", "0 3 1 * *", "5-55/10 * * * *"]
 
 # Writes into the shared production portal-db.
 [[d1_databases]]
@@ -28,7 +29,7 @@ database_id = "57e39bf4-7c9e-4f12-a109-48c5cd8dd2e3"
 # Oldest close-date year to sync. Older closed-won deals are ignored.
 [vars]
 START_YEAR = "2024"
-# B2B shops told about barred flips (hourly Rackbeat sync), both shop environments.
+# B2B shops told about barred flips (10-minute Rackbeat sync), both shop environments.
 SHOP_WEBHOOK_URLS = "https://shop-9c9.pages.dev/api/portal/webhook,https://dev.shop-9c9.pages.dev/api/portal/webhook"
 
 # Secrets (set with `wrangler secret put <NAME>`), NOT stored here:
