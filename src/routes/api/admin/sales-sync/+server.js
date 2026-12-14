@@ -3,6 +3,8 @@ import { verifySession } from '$lib/auth.js';
 import { getAllowedUser } from '$lib/db.js';
 
 const WORKER = 'https://hubspot-sales-sync.glen-16a.workers.dev';
+const RECENT_DAYS = 30;
+const RUN_DEAD_MS = 15 * 60 * 1000;
 
 async function requireAdmin(cookies, platform) {
 	const email = await verifySession(cookies.get('session') ?? '', platform?.env?.APP_SECRET ?? 'dev-secret');
@@ -15,8 +17,9 @@ async function requireAdmin(cookies, platform) {
 /**
  * Manual "sync now" — the same steps as the worker's nightly run, one step per
  * request so no single call runs for minutes (the client walks the steps):
- *   deals    → refresh deals for current + previous year (returns `since`,
- *              the last run BEFORE this one, for the next steps)
+ *   deals    → fresh read of deals closing in the last 30 days — a quick
+ *              update incl. today's figures, not a full resync (that is the
+ *              nightly run). Returns `since`, the last run BEFORE this one.
  *   changes  → deals edited since `since` (corrections to older deals)
  *   forecast → forecast deal mirror
  *   lines    → line items for changed deals + all forecast deals
@@ -34,9 +37,12 @@ export async function POST({ request, cookies, platform }) {
 	let prev = null;
 	if (step === 'deals') {
 		const meta = await platform.env.SALES_DB.prepare('SELECT last_run, status FROM sales_sync_meta WHERE id = 1').first();
-		if (meta?.status === 'running') error(409, 'A sync is already running');
+		// While running, last_run is the start time. A run that has not finished
+		// in 15 minutes was killed (no run takes that long) — let a new one start.
+		const age = Date.now() - Date.parse(meta?.last_run ?? '');
+		if (meta?.status === 'running' && age < RUN_DEAD_MS) error(409, 'A sync is already running');
 		prev = meta?.last_run ?? null;
-		query = `since=${new Date().getUTCFullYear() - 1}`;
+		query = `recent=${RECENT_DAYS}`;
 	} else if (step === 'changes') {
 		query = sinceOk ? `incremental=1&modifiedSince=${encodeURIComponent(since)}` : 'incremental=1';
 	} else if (step === 'forecast') {
