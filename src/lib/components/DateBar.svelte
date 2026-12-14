@@ -31,6 +31,8 @@
 		const absolute = last_run ? new Date(last_run).toLocaleString('da-DK') : 'never';
 		const count = deal_count != null ? ` · ${deal_count} deals` : '';
 		if (status === 'error') return { cls: 'bad', label: 'Sync error', title: `Last sync FAILED — data may be stale.\nLast completed: ${absolute}${count}` };
+		// While running, last_run is the start time; no run takes 15 minutes.
+		if (status === 'running' && ageMs > 15 * 60 * 1000) return { cls: 'bad', label: 'Sync interrupted', title: `The last sync did not finish.\nStarted: ${absolute}${count}` };
 		if (status === 'running') return { cls: 'run', label: 'Syncing…', title: `A sync is running.\nLast completed: ${absolute}${count}` };
 		if (!last_run || ageMs > STALE_MS) return { cls: 'warn', label: `Stale · ${relTime(last_run)}`, title: `Data may be stale (no recent sync).\nLast run: ${absolute}${count}` };
 		return { cls: 'ok', label: `Updated ${relTime(last_run)}`, title: `Sales data as of ${absolute}${count}` };

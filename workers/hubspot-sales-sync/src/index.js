@@ -226,6 +226,10 @@ export default {
 			let summary;
 			if (url.searchParams.get('reconcile') === '1') {
 				summary = await runSync(env, {});
+			} else if (url.searchParams.get('recent')) {
+				// Quick refresh (portal "Sync now"): only deals closing in the last N days.
+				const days = Math.min(Math.max(parseInt(url.searchParams.get('recent'), 10) || 30, 1), 92);
+				summary = await runSync(env, { sinceDate: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) });
 			} else if (url.searchParams.get('incremental') === '1') {
 				const since = url.searchParams.get('modifiedSince') || (await getMeta(env.DB))?.last_run || null;
 				summary = await incrementalSync(env, since);
@@ -309,7 +313,7 @@ async function handleScheduled(event, env) {
 	await syncLineItems(env, prev, inc?.modifiedIds); // line items for changed deals + all forecast
 }
 
-async function runSync(env, { onlyYear, sinceYear }) {
+async function runSync(env, { onlyYear, sinceYear, sinceDate }) {
 	const started = new Date().toISOString();
 	await setMeta(env.DB, { status: 'running', message: `started ${started}`, last_run: started });
 
@@ -317,24 +321,30 @@ async function runSync(env, { onlyYear, sinceYear }) {
 		const startYear = onlyYear ?? sinceYear ?? parseInt(env.START_YEAR || '2024', 10);
 		const endYear = onlyYear ?? new Date().getUTCFullYear();
 
-		// Gather deals year-by-year to stay under HubSpot Search's 10k-per-query cap.
 		const deals = [];
-		for (let year = startYear; year <= endYear; year++) {
-			const yearDeals = await fetchDealsForYear(env, year);
-			deals.push(...yearDeals);
+		if (sinceDate) {
+			// Short window (YYYY-MM-DD, UTC midnight → now): one small query.
+			deals.push(...(await fetchDealsClosedBetween(env, Date.parse(`${sinceDate}T00:00:00Z`), null)));
+		} else {
+			// Gather deals year-by-year to stay under HubSpot Search's 10k-per-query cap.
+			for (let year = startYear; year <= endYear; year++) {
+				const yearDeals = await fetchDealsForYear(env, year);
+				deals.push(...yearDeals);
+			}
 		}
 
 		const { rows, companyCount } = await enrichDeals(env, deals);
-		await writeRows(env.DB, rows, { onlyYear, sinceYear });
+		await writeRows(env.DB, rows, { onlyYear, sinceYear, sinceDate });
 
 		const finished = new Date().toISOString();
 		await setMeta(env.DB, {
 			status: 'ok',
 			last_run: finished,
-			deal_count: rows.length,
-			message: onlyYear ? `synced year ${onlyYear}: ${rows.length} deals` : `synced ${rows.length} deals`,
+			// A short-window run only saw part of the mirror — keep the full count.
+			...(sinceDate ? {} : { deal_count: rows.length }),
+			message: sinceDate ? `synced deals since ${sinceDate}: ${rows.length} deals` : onlyYear ? `synced year ${onlyYear}: ${rows.length} deals` : `synced ${rows.length} deals`,
 		});
-		return { deals: rows.length, companies: companyCount, years: `${startYear}-${endYear}` };
+		return { deals: rows.length, companies: companyCount, ...(sinceDate ? { since: sinceDate } : { years: `${startYear}-${endYear}` }) };
 	} catch (e) {
 		await setMeta(env.DB, { status: 'error', message: e?.message ?? String(e) });
 		throw e;
@@ -895,31 +905,40 @@ async function fetchDealsForYear(env, year) {
 	// filter values as epoch milliseconds (UTC), not YYYY-MM-DD strings.
 	const results = [];
 	for (let month = 0; month < 12; month++) {
-		const gte = String(Date.UTC(year, month, 1));
-		const lt = String(Date.UTC(year, month + 1, 1)); // month 12 rolls to next Jan
-		let after;
-		do {
-			const body = {
-				filterGroups: [
-					{
-						filters: [
-							{ propertyName: 'hs_is_closed_won', operator: 'EQ', value: 'true' },
-							{ propertyName: 'auto_imported', operator: 'EQ', value: 'true' },
-							{ propertyName: 'closedate', operator: 'GTE', value: gte },
-							{ propertyName: 'closedate', operator: 'LT', value: lt },
-						],
-					},
-				],
-				properties: DEAL_PROPS,
-				sorts: [{ propertyName: 'closedate', direction: 'ASCENDING' }],
-				limit: 100,
-				...(after ? { after } : {}),
-			};
-			const data = await hsPost(env, `${HS}/crm/v3/objects/deals/search`, body);
-			results.push(...(data.results || []));
-			after = data.paging?.next?.after;
-		} while (after);
+		// month 12 rolls to next Jan
+		results.push(...(await fetchDealsClosedBetween(env, Date.UTC(year, month, 1), Date.UTC(year, month + 1, 1))));
 	}
+	return results;
+}
+
+/**
+ * Closed-Won + auto_imported deals with closedate in [gteMs, ltMs) (epoch ms;
+ * ltMs null = open-ended). Keep the window under HubSpot Search's 10k cap.
+ */
+async function fetchDealsClosedBetween(env, gteMs, ltMs) {
+	const results = [];
+	let after;
+	do {
+		const body = {
+			filterGroups: [
+				{
+					filters: [
+						{ propertyName: 'hs_is_closed_won', operator: 'EQ', value: 'true' },
+						{ propertyName: 'auto_imported', operator: 'EQ', value: 'true' },
+						{ propertyName: 'closedate', operator: 'GTE', value: String(gteMs) },
+						...(ltMs != null ? [{ propertyName: 'closedate', operator: 'LT', value: String(ltMs) }] : []),
+					],
+				},
+			],
+			properties: DEAL_PROPS,
+			sorts: [{ propertyName: 'closedate', direction: 'ASCENDING' }],
+			limit: 100,
+			...(after ? { after } : {}),
+		};
+		const data = await hsPost(env, `${HS}/crm/v3/objects/deals/search`, body);
+		results.push(...(data.results || []));
+		after = data.paging?.next?.after;
+	} while (after);
 	return results;
 }
 
@@ -1309,7 +1328,7 @@ async function insertRows(db, rows) {
 	}
 }
 
-async function writeRows(db, rows, { onlyYear, sinceYear }) {
+async function writeRows(db, rows, { onlyYear, sinceYear, sinceDate }) {
 	// Refresh the window we just re-fetched (a single year, everything from
 	// `sinceYear` onward, or the whole table). UPSERT FIRST, then prune only the
 	// stale rows — so a mid-write failure can never empty the window. The old
@@ -1329,6 +1348,8 @@ async function writeRows(db, rows, { onlyYear, sinceYear }) {
 			.prepare('SELECT deal_id FROM sales_deals WHERE close_date >= ? AND close_date < ?')
 			.bind(`${onlyYear}-01-01`, `${onlyYear + 1}-01-01`)
 			.all();
+	} else if (sinceDate) {
+		existing = await db.prepare('SELECT deal_id FROM sales_deals WHERE close_date >= ?').bind(sinceDate).all();
 	} else if (sinceYear) {
 		existing = await db.prepare('SELECT deal_id FROM sales_deals WHERE close_date >= ?').bind(`${sinceYear}-01-01`).all();
 	} else {
