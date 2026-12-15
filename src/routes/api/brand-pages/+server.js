@@ -4,7 +4,7 @@ import { warmImageWidths } from '$lib/server/imageCdn.js';
 import { notifyShops } from '$lib/server/shopNotify.js';
 
 /**
- * Webshop landing-page content for a publisher or series (Sales → Shop Content, `shop_content` permission).
+ * Webshop landing-page content for a publisher or series (Sales → Publishers, `shop_content` permission).
  *   GET  ?kind=publisher|series&ref=…           → content
  *   POST JSON { kind, ref, texts }               → save texts (per language)
  *   POST JSON { kind, ref, op: 'clear_image' }   → remove the image
@@ -17,7 +17,7 @@ import { notifyShops } from '$lib/server/shopNotify.js';
 function editor(locals) {
 	const auth = /** @type {any} */ (locals).auth;
 	if (!auth?.email) error(401, 'Unauthorised');
-	if (auth.user?.role !== 'admin' && !auth.permissions?.shop_content) error(403, 'No access to Shop Content');
+	if (auth.user?.role !== 'admin' && !auth.permissions?.shop_content) error(403, 'No access to Publishers');
 	return auth.email;
 }
 

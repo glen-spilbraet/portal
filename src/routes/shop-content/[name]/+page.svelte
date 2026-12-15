@@ -11,19 +11,19 @@
 	const isAdmin = $derived(data.user?.role === 'admin');
 </script>
 
-<svelte:head><title>Shop Content — {data.name}</title></svelte:head>
+<svelte:head><title>Publishers — {data.name}</title></svelte:head>
 
 <AppNav active="shop-content" user={data.user} />
 
 <main class="page">
 	<div class="nav-links">
-		<a class="back" href="/shop-content">← Shop Content</a>
+		<a class="back" href="/shop-content">← Publishers</a>
 		{#if isAdmin}
 			<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}">Map SKUs</a>
 			<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}/series">Series</a>
 		{/if}
 	</div>
-	<h1 class="page-title">Shop Content — <span class="pub">{data.name}</span></h1>
+	<h1 class="page-title">Publishers — <span class="pub">{data.name}</span></h1>
 	
 
 	<h2 class="sec">Publisher</h2>

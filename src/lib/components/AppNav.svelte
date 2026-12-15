@@ -7,7 +7,7 @@
 	const mailActive = $derived(active.startsWith('mail-'));
 	const salesItems = $derived([
 		p.sheets       && { href: '/sheets',       label: 'Sheets',      key: 'sheets' },
-		p.shop_content && { href: '/shop-content', label: 'Shop Content', key: 'shop-content' },
+		p.shop_content && { href: '/shop-content', label: 'Publishers', key: 'shop-content' },
 		p.catalogues   && { href: '/catalogues',   label: 'Catalogues',  key: 'catalogues' },
 		p.planograms   && { href: '/planograms',   label: 'Planograms',  key: 'planograms' },
 		p.awards       && { href: '/awards',       label: 'Awards & Press', key: 'awards' },

@@ -16,13 +16,13 @@
 	});
 </script>
 
-<svelte:head><title>Shop Content</title></svelte:head>
+<svelte:head><title>Publishers</title></svelte:head>
 
 <AppNav active="shop-content" user={data.user} />
 
 <main class="page">
 	<div class="page-header">
-		<h1 class="page-title">Shop Content</h1>
+		<h1 class="page-title">Publishers</h1>
 		<div class="tools">
 			<div class="seg">
 				<button type="button" class:on={filter === 'all'} onclick={() => (filter = 'all')}>All <span>{data.publishers.length}</span></button>
