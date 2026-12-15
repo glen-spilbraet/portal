@@ -8,7 +8,6 @@
 
 	/** Series whose editor is open. @type {string | null} */
 	let open = $state(null);
-	const isAdmin = $derived(data.user?.role === 'admin');
 </script>
 
 <svelte:head><title>Publishers — {data.name}</title></svelte:head>
@@ -18,10 +17,6 @@
 <main class="page">
 	<div class="nav-links">
 		<a class="back" href="/shop-content">← Publishers</a>
-		{#if isAdmin}
-			<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}">Map SKUs</a>
-			<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}/series">Series</a>
-		{/if}
 	</div>
 	<h1 class="page-title">Publishers — <span class="pub">{data.name}</span></h1>
 	
@@ -56,7 +51,7 @@
 			{/each}
 		</div>
 	{:else}
-		<p class="empty">No series under {data.name}.{#if isAdmin} <a href="/admin/publishers/{encodeURIComponent(data.name)}/series">Add series</a>{/if}</p>
+		<p class="empty">No series under {data.name}.</p>
 	{/if}
 </main>
 
@@ -71,7 +66,6 @@
 	.sec { font-size: 15px; font-weight: 800; color: #18181B; margin: 26px 0 10px; }
 	.sec-hint { font-size: 12px; font-weight: 500; color: #A1A1AA; }
 	.empty { color: #A1A1AA; padding: 12px 0; }
-	.empty a { color: #F57832; }
 
 	.card { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 	.card.pad { padding: 18px; }
