@@ -73,7 +73,7 @@
 
 <main class="page">
 	<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}">← Map SKUs</a>
-	<a class="back shop" href="/admin/publishers/{encodeURIComponent(data.name)}/shop-page">Shop page texts &amp; images →</a>
+	<a class="back shop" href="/shop-content/{encodeURIComponent(data.name)}">Shop page texts &amp; images →</a>
 	<h1 class="page-title">Series under <span class="pub">{data.name}</span></h1>
 	<p class="page-sub">Create sub-series (e.g. EXIT, Catan) and map this publisher's products into them. Only products mapped to <strong>{data.name}</strong> can be added.</p>
 

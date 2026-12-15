@@ -1,12 +1,10 @@
 import { json, error } from '@sveltejs/kit';
-import { verifySession } from '$lib/auth.js';
-import { getAllowedUser } from '$lib/db.js';
 import { getBrandPage, saveBrandTexts, setBrandImage, setBrandShow, BRAND_KINDS } from '$lib/server/brandPages.js';
 import { warmImageWidths } from '$lib/server/imageCdn.js';
 import { notifyShops } from '$lib/server/shopNotify.js';
 
 /**
- * Webshop landing-page content for a publisher or series (admin).
+ * Webshop landing-page content for a publisher or series (Sales → Shop Content, `shop_content` permission).
  *   GET  ?kind=publisher|series&ref=…           → content
  *   POST JSON { kind, ref, texts }               → save texts (per language)
  *   POST JSON { kind, ref, op: 'clear_image' }   → remove the image
@@ -15,13 +13,12 @@ import { notifyShops } from '$lib/server/shopNotify.js';
  * ref = publisher name, or series id.
  */
 
-async function requireAdmin(cookies, platform) {
-	const email = await verifySession(cookies.get('session') ?? '', platform?.env?.APP_SECRET ?? 'dev-secret');
-	if (!email) error(401, 'Unauthorised');
-	const db = platform?.env?.DB;
-	const user = db ? await getAllowedUser(db, email) : null;
-	if (!user || user.role !== 'admin') error(403, 'Admins only');
-	return email;
+/** The access gate has already required the `shop_content` permission (admins pass); this reads who it is. */
+function editor(locals) {
+	const auth = /** @type {any} */ (locals).auth;
+	if (!auth?.email) error(401, 'Unauthorised');
+	if (auth.user?.role !== 'admin' && !auth.permissions?.shop_content) error(403, 'No access to Shop Content');
+	return auth.email;
 }
 
 /** Validate kind + ref against the registry; returns the publisher name it belongs to. */
@@ -43,8 +40,8 @@ const salesDb = (platform) => {
 	return db;
 };
 
-export async function GET({ url, cookies, platform }) {
-	await requireAdmin(cookies, platform);
+export async function GET({ url, locals, platform }) {
+	editor(locals);
 	const db = salesDb(platform);
 	const kind = url.searchParams.get('kind') ?? '';
 	const ref = url.searchParams.get('ref') ?? '';
@@ -52,8 +49,8 @@ export async function GET({ url, cookies, platform }) {
 	return json(await getBrandPage(db, kind, ref));
 }
 
-export async function POST({ request, cookies, platform }) {
-	const email = await requireAdmin(cookies, platform);
+export async function POST({ request, locals, platform }) {
+	const email = editor(locals);
 	const db = salesDb(platform);
 	const b = await request.json().catch(() => ({}));
 	const publisher = await resolve(db, b.kind, b.ref);
@@ -64,8 +61,8 @@ export async function POST({ request, cookies, platform }) {
 	return json(await getBrandPage(db, b.kind, b.ref));
 }
 
-export async function PUT({ request, cookies, platform }) {
-	const email = await requireAdmin(cookies, platform);
+export async function PUT({ request, locals, platform }) {
+	const email = editor(locals);
 	const db = salesDb(platform);
 	const bucket = platform?.env?.IMAGES;
 	if (!bucket) error(500, 'Storage unavailable');

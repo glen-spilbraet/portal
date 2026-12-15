@@ -112,6 +112,7 @@ export async function load({ cookies, url, route, platform, locals }) {
 			['initiatives', '/initiatives'],
 			['events', '/events'],
 			['sheets', '/sheets'],
+			['shop_content', '/shop-content'],
 			['catalogues', '/catalogues'],
 			['planograms', '/planograms'],
 			['price_lists', '/price-lists'],

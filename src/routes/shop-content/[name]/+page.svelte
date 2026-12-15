@@ -8,20 +8,23 @@
 
 	/** Series whose editor is open. @type {string | null} */
 	let open = $state(null);
+	const isAdmin = $derived(data.user?.role === 'admin');
 </script>
 
-<svelte:head><title>Shop page — {data.name}</title></svelte:head>
+<svelte:head><title>Shop Content — {data.name}</title></svelte:head>
 
-<AppNav active="publishers" user={data.user} />
+<AppNav active="shop-content" user={data.user} />
 
 <main class="page">
 	<div class="nav-links">
-		<a class="back" href="/admin/publishers">← Publishers</a>
-		<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}">Map SKUs</a>
-		<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}/series">Series</a>
+		<a class="back" href="/shop-content">← Shop Content</a>
+		{#if isAdmin}
+			<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}">Map SKUs</a>
+			<a class="back" href="/admin/publishers/{encodeURIComponent(data.name)}/series">Series</a>
+		{/if}
 	</div>
-	<h1 class="page-title">Shop page — <span class="pub">{data.name}</span></h1>
-	<p class="page-sub">Subheader, text and a 4:3 image (often the logo) for the webshop's landing pages. The shop builds a page for the publisher and for each of its series.</p>
+	<h1 class="page-title">Shop Content — <span class="pub">{data.name}</span></h1>
+	
 
 	<h2 class="sec">Publisher</h2>
 	<div class="card pad">
@@ -53,7 +56,7 @@
 			{/each}
 		</div>
 	{:else}
-		<p class="empty">No series under {data.name}. <a href="/admin/publishers/{encodeURIComponent(data.name)}/series">Add series</a></p>
+		<p class="empty">No series under {data.name}.{#if isAdmin} <a href="/admin/publishers/{encodeURIComponent(data.name)}/series">Add series</a>{/if}</p>
 	{/if}
 </main>
 
@@ -65,7 +68,6 @@
 	.back:hover { color: #18181B; }
 	.page-title { font-size: 24px; font-weight: 800; color: #18181B; letter-spacing: -0.5px; margin: 10px 0 4px; }
 	.pub { color: #7B3803; }
-	.page-sub { font-size: 14px; color: #A89060; font-weight: 500; margin: 0 0 20px; }
 	.sec { font-size: 15px; font-weight: 800; color: #18181B; margin: 26px 0 10px; }
 	.sec-hint { font-size: 12px; font-weight: 500; color: #A1A1AA; }
 	.empty { color: #A1A1AA; padding: 12px 0; }

@@ -95,7 +95,7 @@
 	<div class="title-row">
 		<h1 class="page-title">Map SKUs → <span class="pub">{data.name}</span></h1>
 		<span class="links">
-			<a class="series-link" href="/admin/publishers/{encodeURIComponent(data.name)}/shop-page">Shop page →</a>
+			<a class="series-link" href="/shop-content/{encodeURIComponent(data.name)}">Shop page →</a>
 			<a class="series-link" href="/admin/publishers/{encodeURIComponent(data.name)}/series">Manage series →</a>
 		</span>
 	</div>
