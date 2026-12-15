@@ -281,6 +281,41 @@
 		try { localStorage.setItem(STATE_KEY, state); } catch { /* ignore */ }
 	});
 
+	// ── Stock chip (Rackbeat "available") ─────────────────────────────────
+	const stockTone = (/** @type {any} */ n) => (n == null || Number(n) <= 0 ? 'grey' : Number(n) <= 20 ? 'yellow' : 'green');
+
+	// ── Pre-order chip + quick edit (only with the "Has" pre-order filter) ──
+	const showPreorder = $derived(f.preorder === 'yes');
+	const isoDay = (/** @type {Date} */ d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+	const dayFromNow = (/** @type {number} */ n) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); };
+	function preorderTone(/** @type {string} */ date) {
+		const d = String(date).slice(0, 10);
+		return d <= dayFromNow(0) ? 'red' : d <= dayFromNow(7) ? 'yellow' : 'green';
+	}
+	function preorderLabel(/** @type {string} */ date) {
+		const d = new Date(`${String(date).slice(0, 10)}T12:00:00`);
+		if (isNaN(d.getTime())) return String(date);
+		return d.toLocaleDateString('en-GB', d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+	}
+	let poMenu = $state(/** @type {string|null} */ (null)); // sheet id whose menu is open
+	let poManual = $state(false);
+	function togglePoMenu(/** @type {any} */ sh) { poManual = false; poMenu = poMenu === sh.id ? null : sh.id; }
+	function closePoMenu(/** @type {Event} */ e) {
+		// composedPath: a menu button may already be gone from the page when this runs.
+		if (poMenu && !e.composedPath().some((el) => /** @type {any} */ (el).classList?.contains('po-wrap'))) poMenu = null;
+	}
+	function openPicker(/** @type {HTMLInputElement} */ el) { el.focus(); try { el.showPicker(); } catch { /* typed entry still works */ } }
+	async function setPreorderDate(/** @type {any} */ sh, /** @type {string|null} */ value) {
+		poMenu = null;
+		const prev = advResults;
+		// Show it at once: new date re-sorts the list, no date leaves the "Has" view.
+		advResults = (advResults ?? []).flatMap((s) => (s.id !== sh.id ? [s] : value ? [{ ...s, preorder_date: value }] : []));
+		try {
+			const res = await fetch(`/api/sheets/${sh.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'sheet', field: 'preorder_date', value }) });
+			if (!res.ok) throw new Error();
+		} catch { advResults = prev; alert('Couldn’t save the pre-order date — try again.'); }
+	}
+
 	const anyActive = $derived(!!query.trim() || featuredOnly || todo || advActive || !hideBarred);
 	function resetAll() {
 		query = '';
@@ -291,7 +326,11 @@
 	}
 
 	const displayed = $derived.by(() => {
-		if (advActive) return (advResults ?? []).filter((sh) => !featuredOnly || isStarred(sh));
+		if (advActive) {
+			const rows = (advResults ?? []).filter((sh) => !featuredOnly || isStarred(sh));
+			// "Has a pre-order date": nearest date first (re-sorted at once after a quick edit).
+			return showPreorder ? [...rows].sort((a, b) => String(a.preorder_date).localeCompare(String(b.preorder_date))) : rows;
+		}
 		if (featuredOnly) {
 			const base = (featuredSheets ?? []).filter(isStarred);
 			const q = query.trim().toLowerCase();
@@ -305,6 +344,8 @@
 		return query.trim() ? (searchResults ?? []) : loadedSheets;
 	});
 </script>
+
+<svelte:window onclick={closePoMenu} onkeydown={(e) => { if (e.key === 'Escape') poMenu = null; }} />
 
 <svelte:head>
 	<title>Sheets — Product Portal</title>
@@ -476,7 +517,30 @@
 		{:else}
 			<div class="grid">
 				{#each displayed as sheet}
-					<div class="card" class:featured={isStarred(sheet)}>
+					<div class="card" class:featured={isStarred(sheet)} class:has-po={showPreorder && sheet.preorder_date} class:po-open={poMenu === sheet.id}>
+						<span class="stock stock-{stockTone(sheet.rb_available)}" title="In stock (Rackbeat, available)">{sheet.rb_available ?? '–'}</span>
+						{#if showPreorder && sheet.preorder_date}
+							<div class="po-wrap">
+								{#if canEdit}
+									<button type="button" class="po po-{preorderTone(sheet.preorder_date)}" title="Pre-order date" aria-haspopup="menu" aria-expanded={poMenu === sheet.id} onclick={() => togglePoMenu(sheet)}>{preorderLabel(sheet.preorder_date)}</button>
+								{:else}
+									<span class="po po-{preorderTone(sheet.preorder_date)}" title="Pre-order date">{preorderLabel(sheet.preorder_date)}</span>
+								{/if}
+								{#if poMenu === sheet.id}
+									<div class="po-menu" role="menu">
+										{#if poManual}
+											<input type="date" class="po-date" aria-label="Pre-order date" value={String(sheet.preorder_date).slice(0, 10)} use:openPicker
+												onchange={(e) => { if (e.currentTarget.value) setPreorderDate(sheet, e.currentTarget.value); }} />
+										{:else}
+											<button type="button" role="menuitem" onclick={() => (poManual = true)}>Set manually</button>
+										{/if}
+										<button type="button" role="menuitem" onclick={() => setPreorderDate(sheet, dayFromNow(7))}>7 days from now</button>
+										<button type="button" role="menuitem" onclick={() => setPreorderDate(sheet, dayFromNow(30))}>30 days from now</button>
+										<button type="button" role="menuitem" class="del" onclick={() => setPreorderDate(sheet, null)}>Delete</button>
+									</div>
+								{/if}
+							</div>
+						{/if}
 						{#if canEdit}
 							<button class="star" class:on={isStarred(sheet)} onclick={(e) => toggleStar(sheet, e)}
 								title={isStarred(sheet) ? 'Featured in the webshop — click to remove' : 'Feature in the webshop'} aria-pressed={isStarred(sheet)} aria-label="Featured">
@@ -485,7 +549,7 @@
 						{:else if isStarred(sheet)}
 							<span class="star on ro" title="Featured in the webshop"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span>
 						{/if}
-						<a href={canEdit ? `/sheet/${sheet.id}` : `/sheet/${sheet.id}/preview`} class="card-thumb">
+						<a href={canEdit ? `/sheet/${sheet.id}` : `/sheet/${sheet.id}/preview`} class="card-thumb" class:flat={sheet.box_is_flat}>
 							{#if sheet.box_image_key}
 								<img src="/api/img/{sheet.box_image_key}?size=300" alt={sheet._display ?? sheet.sku} />
 							{:else}
@@ -877,9 +941,14 @@
 	.star.ro { cursor: default; }
 	@media (hover: none) { .star { opacity: 1; } }
 
+	/* Square image area. 3D boxes fill it (the photo has its own margin); a flat
+	   front is fitted inside with padding and slightly rounded corners. */
 	.card-thumb {
-		display: block;
-		height: 176px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1 / 1;
+		container-type: inline-size;
 		background: white;
 		overflow: hidden;
 		text-decoration: none;
@@ -887,17 +956,37 @@
 	}
 
 	.card-thumb img {
-		width: 100%;
-		height: 100%;
+		width: 100cqw;
+		height: 100cqw;
 		object-fit: contain;
-		padding: 20px;
 		transition: transform 0.2s;
 	}
+	.card-thumb.flat img { width: auto; height: auto; max-width: 76cqw; max-height: 76cqw; border-radius: 6px; }
+
+	/* Stock chip (top left) + pre-order chip with quick-edit menu (top right) */
+	.stock, .po { font-size: 11.5px; font-weight: 800; line-height: 1; padding: 5px 9px; border-radius: 100px; border: 1px solid transparent; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+	.stock { position: absolute; top: 10px; left: 10px; z-index: 2; }
+	.stock-grey { background: #F4F4F5; color: #71717A; border-color: #E4E4E7; }
+	.stock-yellow, .po-yellow { background: #FFF3C4; color: #8A5A00; border-color: #F4CE7A; }
+	.stock-green, .po-green { background: #DCFCE7; color: #15803D; border-color: #A7E8BF; }
+	.po-red { background: #FEE2E2; color: #B91C1C; border-color: #F5B5B5; }
+	.po-wrap { position: absolute; top: 10px; right: 10px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+	.po { font-family: inherit; display: inline-block; }
+	button.po { cursor: pointer; }
+	button.po:hover { filter: brightness(0.96); }
+	.po-menu { width: 168px; background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(50,30,0,0.18); padding: 5px; display: flex; flex-direction: column; }
+	.po-menu button { font-family: inherit; font-size: 13px; font-weight: 600; color: #3F3A31; text-align: left; background: none; border: none; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+	.po-menu button:hover { background: #F4F4F5; }
+	.po-menu button.del { color: #B91C1C; }
+	.po-menu button.del:hover { background: #FEF2F2; }
+	.po-date { font-family: inherit; font-size: 13px; font-weight: 600; color: #18181B; border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; margin: 2px 2px 4px; }
+	.card.has-po .star { top: 42px; }
+	.card.po-open .star { display: none; }
 	.card:hover .card-thumb img { transform: scale(1.03); }
 
 	.no-img {
-		width: 100%;
-		height: 100%;
+		width: 100cqw;
+		height: 100cqw;
 		display: flex;
 		align-items: center;
 		justify-content: center;

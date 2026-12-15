@@ -60,7 +60,7 @@ export async function filterSheets(db, salesDb, f) {
 	// ── Sheets + texts (every language) + names, one aggregate pass ───────────
 	// Texts are checked in the languages of the sheet's published markets (sheetTexts.js).
 	const sheets = (await db.prepare(
-		`SELECT s.id, s.sku, COALESCE(NULLIF(s.box_image_key, ''), NULLIF(s.box_flat_image_key, '')) AS box_image_key, s.updated_at, s.featured_at, s.rb_barred, s.data_fields,
+		`SELECT s.id, s.sku, COALESCE(NULLIF(s.box_image_key, ''), NULLIF(s.box_flat_image_key, '')) AS box_image_key, (NULLIF(s.box_image_key, '') IS NULL AND NULLIF(s.box_flat_image_key, '') IS NOT NULL) AS box_is_flat, s.rb_available, s.updated_at, s.featured_at, s.rb_barred, s.data_fields,
 		        s.preorder_date, s.restock_date, COALESCE(s.usp_count, 3) AS usp_count, s.primary_language,
 		        ${LANGS.map((l) => `(SELECT value FROM translations WHERE sheet_id = s.id AND language = '${l}' AND key = 'product_name') AS name_${l}`).join(',\n\t\t        ')},
 		        ${TEXT_COLUMNS_SQL}
@@ -123,11 +123,13 @@ export async function filterSheets(db, salesDb, f) {
 		}
 
 		out.push({
-			id: s.id, sku, box_image_key: s.box_image_key, updated_at: s.updated_at, featured_at: s.featured_at, rb_barred: s.rb_barred,
+			id: s.id, sku, box_image_key: s.box_image_key, box_is_flat: s.box_is_flat, rb_available: s.rb_available, updated_at: s.updated_at, featured_at: s.featured_at, rb_barred: s.rb_barred,
 			...Object.fromEntries(LANGS.map((l) => [`name_${l}`, s[`name_${l}`]])),
 			publisher, markets, missing, preorder_date: s.preorder_date, restock_date: s.restock_date,
 		});
 	}
-	out.sort((a, b) => (Number(b.updated_at) || 0) - (Number(a.updated_at) || 0));
+	// "Has a preorder date" lists the nearest date first; everything else newest edit first.
+	if (f.preorder === 'yes') out.sort((a, b) => String(a.preorder_date).localeCompare(String(b.preorder_date)) || (Number(b.updated_at) || 0) - (Number(a.updated_at) || 0));
+	else out.sort((a, b) => (Number(b.updated_at) || 0) - (Number(a.updated_at) || 0));
 	return { total: sheets.length, sheets: out };
 }
