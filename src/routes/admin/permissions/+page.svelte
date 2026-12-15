@@ -7,7 +7,7 @@
 
 	// New set form
 	let newName = $state('');
-	let newAccess = $state({ stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false });
+	let newAccess = $state({ stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false, shop_content: false });
 	let creating = $state(false);
 	let createError = $state('');
 	let showCreate = $state(false);
@@ -22,6 +22,7 @@
 		{ key: 'credit_notes', label: 'Credit Notes' },
 		{ key: 'sheets',      label: 'Sheets (View)' },
 		{ key: 'sheets_edit', label: 'Sheets (Edit)' },
+		{ key: 'shop_content', label: 'Shop Content' },
 		{ key: 'catalogues',  label: 'Catalogues' },
 		{ key: 'planograms',  label: 'Planograms' },
 		{ key: 'data',        label: 'Data' },
@@ -46,7 +47,7 @@
 	const LABEL = Object.fromEntries(SECTIONS.map((s) => [s.key, s.label]));
 	const GROUPS = [
 		{ label: 'Stats',  keys: ['stats', 'stats_all', 'product', 'forecast', 'reports', 'credit_notes', 'warehouse'] },
-		{ label: 'Sales',  keys: ['sheets', 'sheets_edit', 'catalogues', 'planograms', 'awards', 'initiatives', 'price_lists', 'mail'] },
+		{ label: 'Sales',  keys: ['sheets', 'sheets_edit', 'shop_content', 'catalogues', 'planograms', 'awards', 'initiatives', 'price_lists', 'mail'] },
 		{ label: 'Orders', keys: ['orders', 'q4_orders', 'order_conf', 'rest_check', 'price_sync'] },
 		{ label: 'Events', keys: ['events'] },
 		{ label: 'Data',   keys: ['data'] },
@@ -86,6 +87,7 @@
 					access_q4_orders:   newAccess.q4_orders,
 					access_warehouse:   newAccess.warehouse,
 					access_initiatives: newAccess.initiatives,
+					access_shop_content: newAccess.shop_content,
 				})
 			});
 			if (!res.ok) throw new Error((await res.json()).message ?? 'Failed');
@@ -116,9 +118,10 @@
 				access_q4_orders:   newAccess.q4_orders    ? 1 : 0,
 				access_warehouse:   newAccess.warehouse    ? 1 : 0,
 				access_initiatives: newAccess.initiatives  ? 1 : 0,
+				access_shop_content: newAccess.shop_content ? 1 : 0,
 			}];
 			newName = '';
-			newAccess = { stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false };
+			newAccess = { stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false, shop_content: false };
 			showCreate = false;
 		} catch (e) {
 			createError = e.message;
@@ -153,6 +156,7 @@
 			access_q4_orders:   !!set.access_q4_orders,
 			access_warehouse:   !!set.access_warehouse,
 			access_initiatives: !!set.access_initiatives,
+			access_shop_content: !!set.access_shop_content,
 		};
 	}
 
@@ -194,6 +198,7 @@
 					access_q4_orders:   e.access_q4_orders,
 					access_warehouse:   e.access_warehouse,
 					access_initiatives: e.access_initiatives,
+					access_shop_content: e.access_shop_content,
 				})
 			});
 			if (!res.ok) throw new Error('Failed to save');
@@ -223,6 +228,7 @@
 				access_q4_orders:   e.access_q4_orders    ? 1 : 0,
 				access_warehouse:   e.access_warehouse    ? 1 : 0,
 				access_initiatives: e.access_initiatives  ? 1 : 0,
+				access_shop_content: e.access_shop_content ? 1 : 0,
 			});
 			cancelEdit(id);
 		} catch (err) {

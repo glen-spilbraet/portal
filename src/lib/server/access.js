@@ -86,6 +86,7 @@ export function safeNext(next) {
 export function sectionForPath(pathname) {
 	if (pathname === '/')                                    return 'stats';
 	if (pathname.startsWith('/sheets') || pathname.startsWith('/sheet/')) return 'sheets';
+	if (pathname.startsWith('/shop-content'))                return 'shop_content';
 	if (pathname.startsWith('/catalogues'))                  return 'catalogues';
 	if (pathname.startsWith('/planograms'))                  return 'planograms';
 	if (pathname.startsWith('/data'))                        return 'data';
@@ -122,6 +123,7 @@ export function ruleFor(pathname, method) {
 		if (pathname.startsWith('/api/admin/'))         return { admin: true };
 		if (pathname.startsWith('/api/cta-versions'))   return { admin: true };
 		if (pathname.startsWith('/api/sheets') || pathname.startsWith('/api/images')) return { perm: read ? 'sheets' : 'sheetsEdit' };
+		if (pathname.startsWith('/api/brand-pages'))    return { perm: 'shop_content' };
 		if (pathname.startsWith('/api/catalogues'))     return { perm: 'catalogues' };
 		if (pathname.startsWith('/api/planograms'))     return { perm: 'planograms' };
 		if (pathname.startsWith('/api/data-products'))  return { perm: 'data' };

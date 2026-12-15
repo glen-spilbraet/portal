@@ -5,7 +5,7 @@
 	 * subheader + text per language, and one 4:3 image (often a logo).
 	 * The Danish text can be marked "AI-written" (not yet checked by a person);
 	 * editing it unticks the mark. Translations are never marked.
-	 * Talks to /api/admin/brand-pages.
+	 * Talks to /api/brand-pages.
 	 */
 	import { untrack } from 'svelte';
 	import AspectCropper from './AspectCropper.svelte';
@@ -52,7 +52,7 @@
 
 	async function load() {
 		if (initial) { apply(initial); return; }
-		const res = await fetch(`/api/admin/brand-pages?kind=${kind}&ref=${encodeURIComponent(ref)}`);
+		const res = await fetch(`/api/brand-pages?kind=${kind}&ref=${encodeURIComponent(ref)}`);
 		if (res.ok) apply(await res.json()); else msg = `Could not load (${res.status})`;
 	}
 	// Reload only when the publisher/series changes (not when `initial` is refreshed).
@@ -61,7 +61,7 @@
 	async function save() {
 		saving = true; msg = '';
 		try {
-			const res = await fetch('/api/admin/brand-pages', {
+			const res = await fetch('/api/brand-pages', {
 				method: 'POST', headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ kind, ref, texts })
 			});
@@ -78,7 +78,7 @@
 		const next = !show;
 		show = next; toggling = true; msg = '';
 		try {
-			const res = await fetch('/api/admin/brand-pages', {
+			const res = await fetch('/api/brand-pages', {
 				method: 'POST', headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ kind, ref, op: 'show', show: next })
 			});
@@ -102,7 +102,7 @@
 			const fd = new FormData();
 			fd.set('kind', kind); fd.set('ref', ref);
 			fd.set('file', new File([blob], blob.type === 'image/png' ? 'image.png' : 'image.jpg', { type: blob.type }));
-			const res = await fetch('/api/admin/brand-pages', { method: 'PUT', body: fd });
+			const res = await fetch('/api/brand-pages', { method: 'PUT', body: fd });
 			if (!res.ok) throw new Error(await res.text());
 			const d = await res.json();
 			imageKey = d.image_key; updatedAt = d.updated_at; updatedBy = d.updated_by;
@@ -114,7 +114,7 @@
 		if (!confirm('Remove the image?')) return;
 		uploading = true;
 		try {
-			const res = await fetch('/api/admin/brand-pages', {
+			const res = await fetch('/api/brand-pages', {
 				method: 'POST', headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ kind, ref, op: 'clear_image' })
 			});
