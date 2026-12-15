@@ -4,6 +4,8 @@ import { LANGS, sanitizeMarkets } from '$lib/languages.js';
 
 /** A sheet's default image: 3D box → flat front → none (never other photos). */
 export const DEFAULT_IMAGE_SQL = `COALESCE(NULLIF(s.box_image_key, ''), NULLIF(s.box_flat_image_key, ''))`;
+/** What the overview cards need besides the image: is it the flat front (no 3D box), stock, preorder date. */
+export const CARD_EXTRAS_SQL = `(NULLIF(s.box_image_key, '') IS NULL AND NULLIF(s.box_flat_image_key, '') IS NOT NULL) AS box_is_flat, s.rb_available, s.preorder_date`;
 
 // ── Per-language list columns, generated from the shared language list ───────
 // (name_<lang>, usp_filled_<lang> for every language in $lib/languages.js)
@@ -21,7 +23,7 @@ const USP_FILLED_GROUPED_SQL = LANGS.map((l) =>
 	`SUM(CASE WHEN tx.language = '${l}' AND tx.key LIKE 'usp\\_%' ESCAPE '\\' THEN 1 ELSE 0 END) AS usp_filled_${l}`).join(',\n\t\t       ');
 
 const SHEET_SELECT = `
-	SELECT s.id, s.sku, s.status, ${DEFAULT_IMAGE_SQL} AS box_image_key, s.created_at, s.updated_at, s.data_fields, s.created_by, s.featured_at, s.rb_barred,
+	SELECT s.id, s.sku, s.status, ${DEFAULT_IMAGE_SQL} AS box_image_key, s.created_at, s.updated_at, s.data_fields, s.created_by, s.featured_at, s.rb_barred, ${CARD_EXTRAS_SQL},
 	       COALESCE(u.first_name, '') as creator_first_name,
 	       ${NAME_COLUMNS_SQL},
 	       COALESCE(s.usp_count, 3) as usp_count,
@@ -59,7 +61,7 @@ export async function listIncompleteSheets(db, salesDb, { hideBarred = false } =
 	const { TEXT_JOIN_SQL, TEXT_COLUMNS_SQL, loadMarketResolver, requiredLangs, missingTexts } = await import('$lib/server/sheetTexts.js');
 	const [rows, marketsOf] = await Promise.all([
 		db.prepare(`
-		SELECT s.id, s.sku, s.status, ${DEFAULT_IMAGE_SQL} AS box_image_key, s.box_image_key AS box_3d_key, s.created_at, s.updated_at, s.data_fields, s.created_by, s.featured_at, s.rb_barred, s.box_processed, s.primary_language,
+		SELECT s.id, s.sku, s.status, ${DEFAULT_IMAGE_SQL} AS box_image_key, s.box_image_key AS box_3d_key, ${CARD_EXTRAS_SQL}, s.created_at, s.updated_at, s.data_fields, s.created_by, s.featured_at, s.rb_barred, s.box_processed, s.primary_language,
 		       COALESCE(u.first_name, '') as creator_first_name,
 		       ${NAME_COLUMNS_SQL},
 		       COALESCE(s.usp_count, 3) as usp_count,
