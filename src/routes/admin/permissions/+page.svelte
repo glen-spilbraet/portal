@@ -22,7 +22,7 @@
 		{ key: 'credit_notes', label: 'Credit Notes' },
 		{ key: 'sheets',      label: 'Sheets (View)' },
 		{ key: 'sheets_edit', label: 'Sheets (Edit)' },
-		{ key: 'shop_content', label: 'Shop Content' },
+		{ key: 'shop_content', label: 'Publishers' },
 		{ key: 'catalogues',  label: 'Catalogues' },
 		{ key: 'planograms',  label: 'Planograms' },
 		{ key: 'data',        label: 'Data' },

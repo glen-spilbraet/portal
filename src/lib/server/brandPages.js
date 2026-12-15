@@ -1,7 +1,7 @@
 /**
  * Webshop landing-page content for publishers and series: a subheader + text
  * per language and one 4:3 image (often a logo). Edited in the Portal under
- * Sales → Shop Content; served to the shop by /api/shop/brands.
+ * Sales → Publishers; served to the shop by /api/shop/brands.
  * All on SALES_DB (shared prod portal-db), like the publisher + series registry.
  *
  *   kind 'publisher' → ref = publisher name

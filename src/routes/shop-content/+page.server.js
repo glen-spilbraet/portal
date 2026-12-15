@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 
-/** Sales → Shop Content: every publisher with the state of its webshop landing page. */
+/** Sales → Publishers: every publisher with the state of its webshop landing page. */
 export async function load({ parent, platform }) {
 	const { user } = await parent();
 	if (!user?.permissions?.shop_content) error(403, "You don't have access to this section.");
