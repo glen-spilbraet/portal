@@ -713,11 +713,12 @@ export async function getReps(db) {
  * Per-company revenue + order counts for the selected window and the same
  * window last year, plus the all-time last order date. Filter-aware (no date
  * in the filter — the windows live in the CASE expressions). Only companies
- * with prior-year history are returned.
+ * with prior-year history are returned. Customers barred in Rackbeat
+ * (rb_barred_customers, mirrored hourly by the worker) are left out.
  * @param {App.Platform['env']['SALES_DB']} db
  */
 export async function getAttentionData(db, cur, prior, filters = {}) {
-	const where = [];
+	const where = ['(company_rackbeat_id IS NULL OR company_rackbeat_id NOT IN (SELECT customer_number FROM rb_barred_customers))'];
 	const binds = [];
 	if (filters.ownerEmail) {
 		where.push('owner_email = ?');

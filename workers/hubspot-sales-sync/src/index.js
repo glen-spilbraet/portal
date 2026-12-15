@@ -17,6 +17,7 @@
  *       ?since=2025       full refresh from that year onward
  *       ?incremental=1    sweep deals modified since last run (?modifiedSince=ISO to override)
  *       ?reconcile=1      full re-sync of all years
+ *       ?barredcustomers=1  Rackbeat barred customers → rb_barred_customers now (also hourly at :15); &dry=1 previews
  *       ?stock=1          Rackbeat stock + data fields → sales_sheets now (also the 10-minute cron);
  *                         &dry=1 previews without writing, &chunk=N game-field slice size
  */
@@ -86,6 +87,8 @@ export default {
 		// alerting (that checks sales_sync_meta and would re-alert every run).
 		if (event?.cron === STOCK_CRON) {
 			ctx.waitUntil(syncRackbeatStock(env, { chunk: stockRunChunk(event.scheduledTime) }));
+			// Once an hour (:15): which customers are barred in Rackbeat.
+			if (stockRunChunk(event.scheduledTime)) ctx.waitUntil(syncBarredCustomers(env));
 			return;
 		}
 		ctx.waitUntil(runScheduledWithAlert(event, env));
@@ -126,6 +129,9 @@ export default {
 				const dry = url.searchParams.get('dry') === '1';
 				const chunk = url.searchParams.has('chunk') ? Number(url.searchParams.get('chunk')) : undefined;
 				return json({ ok: true, ...(await syncRackbeatStock(env, { dry, chunk })) });
+			}
+			if (url.searchParams.get('barredcustomers') === '1') {
+				return json({ ok: true, ...(await syncBarredCustomers(env, { dry: url.searchParams.get('dry') === '1' })) });
 			}
 			if (url.searchParams.get('forecast') === '1') {
 				return json({ ok: true, ...(await syncForecastDeals(env)) });
@@ -2095,6 +2101,49 @@ async function notifyShopsBarred(env, skus) {
 	}
 	if (errors.length) console.warn('shop notify (barred):', errors.join('; '));
 	return { sent: skus.length, shops: urls.length, errors };
+}
+
+// ── Customers barred in Rackbeat → rb_barred_customers (prod DB only) ───────
+// The mirror holds just the barred customer numbers; Stats joins them to
+// sales_deals.company_rackbeat_id. Only the difference is written each run.
+// Last run = rb_sync_meta id 3.
+async function syncBarredCustomers(env, { dry = false } = {}) {
+	const started = new Date().toISOString();
+	try {
+		if (!env.RACKBEAT_API_KEY) throw new Error('No RACKBEAT_API_KEY on worker');
+		const barred = new Set();
+		let total = 0, pages = 1;
+		for (let page = 1; page <= pages && page <= 60; page++) {
+			const body = await rbGet(env, `/customers?limit=1000&page=${page}&fields=number,is_barred`);
+			if (!body || !Array.isArray(body.customers)) throw new Error(`Rackbeat customer list page ${page} failed`);
+			pages = Number(body.pages) || 1;
+			for (const c of body.customers) {
+				const number = String(c.number ?? '').trim();
+				if (!number) continue;
+				total++;
+				if (c.is_barred) barred.add(number);
+			}
+		}
+		// Guard against a partial/empty answer un-barring everyone.
+		if (total < 500) throw new Error(`only ${total} Rackbeat customers returned — not applied`);
+
+		const have = new Set(((await env.DB.prepare('SELECT customer_number FROM rb_barred_customers').all()).results ?? []).map((r) => r.customer_number));
+		const add = [...barred].filter((n) => !have.has(n));
+		const remove = [...have].filter((n) => !barred.has(n));
+		const out = { customers: total, barred: barred.size, added: add.length, removed: remove.length };
+		if (dry) return { ...out, dry: true };
+		const stmts = [
+			...add.map((n) => env.DB.prepare('INSERT OR IGNORE INTO rb_barred_customers (customer_number) VALUES (?)').bind(n)),
+			...remove.map((n) => env.DB.prepare('DELETE FROM rb_barred_customers WHERE customer_number = ?').bind(n)),
+		];
+		for (const part of chunks(stmts, 50)) await env.DB.batch(part);
+		await setRbMeta(env.DB, 3, { last_run: started, status: 'ok', message: null, products: total, matched: barred.size, changed: add.length + remove.length }).catch(() => {});
+		return out;
+	} catch (e) {
+		const message = e?.message ?? String(e);
+		if (!dry) await setRbMeta(env.DB, 3, { last_run: started, status: 'error', message }).catch(() => {});
+		return { error: message };
+	}
 }
 
 async function setRbMeta(db, id, m) {
