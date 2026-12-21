@@ -447,16 +447,19 @@
 	// afterwards by clicking). Uploaded one by one so order follows the selection.
 	let gridProgress = $state(''); // '' | '2/5'
 	let gridDrag = $state(false);
-	async function uploadMany(fileList) {
+	let gridType = $state('grid'); // which type the running upload is for
+	/** @param {FileList | File[] | null | undefined} fileList @param {'grid'|'context'} [type] */
+	async function uploadMany(fileList, type = 'grid') {
 		const files = [...(fileList ?? [])].filter((f) => f.type.startsWith('image/'));
 		if (!files.length || gridProgress) return;
+		gridType = type;
 		const base = Date.now();
 		let failed = 0;
 		for (let i = 0; i < files.length; i++) {
 			gridProgress = `${i + 1}/${files.length}`;
 			files[i] = await shrinkForUpload(files[i]);
 			const fd = new FormData();
-			fd.append('file', files[i]); fd.append('sheetId', sheetId); fd.append('type', 'grid');
+			fd.append('file', files[i]); fd.append('sheetId', sheetId); fd.append('type', type);
 			fd.append('order', String(base + i));
 			if (i < files.length - 1) fd.append('quiet', '1'); // shops are notified once, after the last
 			const res = await fetch('/api/images', { method: 'POST', body: fd }).catch(() => null);
@@ -466,6 +469,47 @@
 		gridProgress = '';
 		if (failed) alert(`${failed} of ${files.length} photo${files.length === 1 ? '' : 's'} failed to upload.`);
 		flashSaved(); await invalidateAll();
+	}
+	// People Playing + Context: drag a photo to sort it; drop it among the other
+	// type (or on that type's "+" tile) and it changes type.
+	let arranged = $state(/** @type {{ people: any[], context: any[] } | null} */ (null)); // shown while a move is being saved
+	const peopleImgs = $derived(arranged?.people ?? data.images);
+	const contextImgs = $derived(arranged?.context ?? data.contextImages);
+	let dragImg = $state(''); // id of the photo being dragged
+	let dropAt = $state('');  // photo id it would land before, or 'end:people' / 'end:context'
+	function tileDragStart(e, img) {
+		dragImg = img.id;
+		e.dataTransfer.effectAllowed = 'move';
+		e.dataTransfer.setData('text/plain', img.id);
+	}
+	function tileDragOver(e, at) {
+		if (!dragImg) return;
+		e.preventDefault(); e.stopPropagation();
+		e.dataTransfer.dropEffect = 'move';
+		dropAt = at;
+	}
+	function tileDragEnd() { dragImg = ''; dropAt = ''; }
+	/** @param {DragEvent} e @param {'people'|'context'} group @param {string} [beforeId] */
+	async function tileDrop(e, group, beforeId) {
+		if (!dragImg) return;
+		e.preventDefault(); e.stopPropagation();
+		const id = dragImg;
+		tileDragEnd();
+		if (id === beforeId) return;
+		const moved = [...peopleImgs, ...contextImgs].find((i) => i.id === id);
+		if (!moved) return;
+		const was = `${peopleImgs.map((i) => i.id)}|${contextImgs.map((i) => i.id)}`;
+		const lists = { people: peopleImgs.filter((i) => i.id !== id), context: contextImgs.filter((i) => i.id !== id) };
+		const at = beforeId ? lists[group].findIndex((i) => i.id === beforeId) : -1;
+		lists[group].splice(at < 0 ? lists[group].length : at, 0, moved);
+		const body = { sheetId, people: lists.people.map((i) => i.id), context: lists.context.map((i) => i.id) };
+		if (`${body.people}|${body.context}` === was) return;
+		arranged = lists;
+		const res = await fetch('/api/images/arrange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+		if (res?.ok) flashSaved();
+		else { saveStatus = 'error'; saveError = 'the photo order could not be saved'; }
+		await invalidateAll();
+		arranged = null;
 	}
 	async function deleteImg(id) {
 		if (!confirm('Delete this photo? This cannot be undone.')) return;
@@ -569,7 +613,7 @@
 	}
 
 	// hidden file inputs
-	let boxInput, flatInput, contentInput, gridInput;
+	let boxInput, flatInput, contentInput, gridInput, contextInput;
 
 	// Cropper: frame the subject, square it with padding, keep shadows.
 	// Used for the 3D box and for content images (components/board on white).
@@ -698,25 +742,27 @@
 
 	<main class="layout">
 		<div class="main-col">
-		<!-- Images: one gallery — 3D box, flat front, content photos, people playing -->
+		<!-- Images: one gallery — 3D box, flat front, content photos, people playing, context -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<section class="card gal-card" class:over={gridDrag}
-			ondragover={(e) => { e.preventDefault(); gridDrag = true; }}
+			ondragover={(e) => { if (dragImg || !e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); gridDrag = true; }}
 			ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) gridDrag = false; }}
-			ondrop={(e) => { e.preventDefault(); gridDrag = false; uploadMany(e.dataTransfer?.files); }}>
+			ondrop={(e) => { if (dragImg) return; e.preventDefault(); gridDrag = false; uploadMany(e.dataTransfer?.files); }}>
 			<div class="card-head">
 				<h2>Images</h2>
 				<div class="gal-add">
 					<button class="mini" onclick={() => boxInput.click()} disabled={uploading === 'box'}>{uploading === 'box' ? 'Uploading…' : data.sheet.box_image_key ? 'Replace 3D box' : '+ 3D box'}</button>
 					<button class="mini" onclick={() => flatInput.click()} disabled={uploading === 'box_flat'}>{uploading === 'box_flat' ? 'Uploading…' : data.sheet.box_flat_image_key ? 'Replace flat front' : '+ Flat front'}</button>
 					<button class="mini" onclick={() => contentInput.click()} disabled={uploading === 'content'}>{uploading === 'content' ? 'Uploading…' : '+ Content'}</button>
-					<button class="mini" onclick={() => gridInput.click()} disabled={!!gridProgress}>{gridProgress ? `Uploading ${gridProgress}…` : '+ People playing'}</button>
+					<button class="mini" onclick={() => gridInput.click()} disabled={!!gridProgress}>{gridProgress && gridType === 'grid' ? `Uploading ${gridProgress}…` : '+ People playing'}</button>
+					<button class="mini" onclick={() => contextInput.click()} disabled={!!gridProgress}>{gridProgress && gridType === 'context' ? `Uploading ${gridProgress}…` : '+ Context'}</button>
 				</div>
 			</div>
 			<input type="file" accept="image/*" bind:this={boxInput} onchange={(e) => { pickCrop(e.currentTarget.files?.[0], 'box'); e.currentTarget.value = ''; }} hidden />
 			<input type="file" accept="image/*" bind:this={flatInput} onchange={(e) => { pickCrop(e.currentTarget.files?.[0], 'box_flat'); e.currentTarget.value = ''; }} hidden />
 			<input type="file" accept="image/*" bind:this={contentInput} onchange={(e) => { pickCrop(e.currentTarget.files?.[0], 'content'); e.currentTarget.value = ''; }} hidden />
 			<input type="file" accept="image/*" multiple bind:this={gridInput} onchange={(e) => { uploadMany(e.currentTarget.files); e.currentTarget.value = ''; }} hidden />
+			<input type="file" accept="image/*" multiple bind:this={contextInput} onchange={(e) => { uploadMany(e.currentTarget.files, 'context'); e.currentTarget.value = ''; }} hidden />
 
 			<div class="gal">
 				<!-- 3D box -->
@@ -760,14 +806,23 @@
 					</figure>
 				{/each}
 
-				<!-- People playing (sheet grid) — click sets the focal point -->
-				{#each data.images as img (img.id)}
-					<figure class="tile">
-						<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
-						<img class="focal" src={thumbUrl(img.r2_key)} crossorigin="anonymous" onload={(e) => healThumb(e, img.r2_key)} alt="People playing" loading="lazy" decoding="async" title="Click to set the focal point (how it crops on the sheet)" style="object-position:{img.crop_x ?? 50}% {img.crop_y ?? 50}%" onclick={(e) => setFocal(e, img)} />
-						<figcaption>People</figcaption>
-						<button class="tile-x" title="Delete this photo" aria-label="Delete this people-playing photo" onclick={() => deleteImg(img.id)}>✕</button>
-					</figure>
+				<!-- People playing (sheet grid), then Context — click sets the focal point; drag to sort or to change type -->
+				{#each [{ group: 'people', imgs: peopleImgs, cap: 'People', name: 'People playing', input: () => gridInput }, { group: 'context', imgs: contextImgs, cap: 'Context', name: 'Context', input: () => contextInput }] as g (g.group)}
+					{#each g.imgs as img (img.id)}
+						<figure class="tile sortable" class:dragging={dragImg === img.id} class:drop-before={dropAt === img.id && dragImg !== img.id} draggable="true"
+							ondragstart={(e) => tileDragStart(e, img)} ondragend={tileDragEnd}
+							ondragover={(e) => tileDragOver(e, img.id)} ondrop={(e) => tileDrop(e, g.group, img.id)}>
+							<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+							<img class="focal" draggable="false" src={thumbUrl(img.r2_key)} crossorigin="anonymous" onload={(e) => healThumb(e, img.r2_key)} alt={g.name} loading="lazy" decoding="async" title="Click to set the focal point · drag to move" style="object-position:{img.crop_x ?? 50}% {img.crop_y ?? 50}%" onclick={(e) => setFocal(e, img)} />
+							<figcaption>{g.cap}</figcaption>
+							<button class="tile-x" title="Delete this photo" aria-label="Delete this {g.name.toLowerCase()} photo" onclick={() => deleteImg(img.id)}>✕</button>
+						</figure>
+					{/each}
+					<button type="button" class="tile none" class:drop-on={dropAt === `end:${g.group}`} onclick={() => g.input().click()} title="Add {g.name.toLowerCase()} photos"
+						ondragover={(e) => tileDragOver(e, `end:${g.group}`)} ondrop={(e) => tileDrop(e, g.group)}>
+						<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+						<span class="cap">{g.name}</span>
+					</button>
 				{/each}
 			</div>
 			{#if gridDrag}<div class="gal-drop">Drop to add people-playing photos</div>{/if}
@@ -1269,6 +1324,11 @@
 	@media (hover: none) { .tile-x, .tile-r { opacity: 1; } }
 	.tile.none { display: flex; align-items: center; justify-content: center; font: inherit; color: #C9C2B4; background: #FDFBF6; border: 1.5px dashed #E4DAC2; cursor: pointer; }
 	.tile.none:hover { color: #F57832; border-color: #F5C9A8; background: #FFF8F2; }
+	.tile.sortable { cursor: grab; overflow: visible; }
+	.tile.sortable img { border-radius: 9px; }
+	.tile.dragging { opacity: 0.35; }
+	.tile.drop-before::before { content: ''; position: absolute; left: -7px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: #F57832; }
+	.tile.none.drop-on { color: #F57832; border-color: #F57832; background: #FFF8F2; }
 	.tile.none .cap { color: #8a7550; background: transparent; padding: 0; left: 0; right: 0; bottom: 8px; text-align: center; }
 	.gal-drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #B15A12; background: rgba(255, 248, 242, 0.92); border-radius: 13px; pointer-events: none; }
 

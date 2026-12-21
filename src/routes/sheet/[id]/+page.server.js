@@ -17,10 +17,11 @@ export async function load({ params, url, platform }) {
 	if (!sheet) error(404, 'Sheet not found');
 
 	const apiKey = platform?.env?.RACKBEAT_API_KEY;
-	const [allTranslations, images, contentImages, rawVideos, rawArticles, globalLabels, ctaVersions, salesPrices] = await Promise.all([
+	const [allTranslations, images, contentImages, contextImages, rawVideos, rawArticles, globalLabels, ctaVersions, salesPrices] = await Promise.all([
 		getTranslations(db, params.id),
 		getImages(db, params.id),                 // people-playing grid
 		getImages(db, params.id, 'content'),      // webshop content images
+		getImages(db, params.id, 'context'),      // context photos
 		getVideos(db, params.id),
 		getArticles(db, params.id),
 		getGlobalLabels(db),
@@ -72,6 +73,7 @@ export async function load({ params, url, platform }) {
 		baseTranslations: allTranslations[primaryLanguage] ?? {},
 		images,
 		contentImages,
+		contextImages,
 		videos,
 		articles,
 		language: lang,

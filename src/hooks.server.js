@@ -70,6 +70,10 @@ async function shopTarget(event) {
 		const sheetId = fd?.get('sheetId')?.toString();
 		return sheetId ? [sheetId] : null; // variant uploads carry no sheet and change nothing
 	}
+	if (path === '/api/images/arrange') {
+		const body = await event.request.clone().json().catch(() => ({}));
+		return body?.sheetId ? [String(body.sheetId)] : null;
+	}
 	if (path === '/api/images/swap') {
 		const body = await event.request.clone().json().catch(() => ({}));
 		const id = await sheetOfImage(db, String(body?.id1 ?? ''));
