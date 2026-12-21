@@ -443,8 +443,7 @@
 		flashSaved(); await invalidateAll();
 		return true;
 	}
-	// People Playing: several photos at once, no cropping (focal point is set
-	// afterwards by clicking). Uploaded one by one so order follows the selection.
+	// People Playing / Context: several photos at once, no cropping. Uploaded one by one so order follows the selection.
 	let gridProgress = $state(''); // '' | '2/5'
 	let gridDrag = $state(false);
 	let gridType = $state('grid'); // which type the running upload is for
@@ -522,14 +521,6 @@
 		await putSheet('box_image_key', null); await invalidateAll();
 	}
 	async function clearBoxFlat() { await putSheet('box_flat_image_key', null); await invalidateAll(); }
-	// focal point crop for people-playing (click image → %)
-	async function setFocal(ev, img) {
-		const r = ev.currentTarget.getBoundingClientRect();
-		const cropX = Math.round(((ev.clientX - r.left) / r.width) * 100);
-		const cropY = Math.round(((ev.clientY - r.top) / r.height) * 100);
-		await fetch(`/api/images/${img.id}/crop`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cropX, cropY }) });
-		flashSaved(); await invalidateAll();
-	}
 	// Editor previews: small WebP widths from the image CDN (same R2 bucket as the
 	// shop; made once and cached) instead of full-size originals.
 	const thumbUrl = (key, w = 300) => `https://img.spilbraet.dk/${key}?w=${w}`;
@@ -806,14 +797,13 @@
 					</figure>
 				{/each}
 
-				<!-- People playing (sheet grid), then Context — click sets the focal point; drag to sort or to change type -->
+				<!-- People playing (sheet grid), then Context — drag to sort or to change type -->
 				{#each [{ group: 'people', imgs: peopleImgs, cap: 'People', name: 'People playing', input: () => gridInput }, { group: 'context', imgs: contextImgs, cap: 'Context', name: 'Context', input: () => contextInput }] as g (g.group)}
 					{#each g.imgs as img (img.id)}
 						<figure class="tile sortable" class:dragging={dragImg === img.id} class:drop-before={dropAt === img.id && dragImg !== img.id} draggable="true"
 							ondragstart={(e) => tileDragStart(e, img)} ondragend={tileDragEnd}
 							ondragover={(e) => tileDragOver(e, img.id)} ondrop={(e) => tileDrop(e, g.group, img.id)}>
-							<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
-							<img class="focal" draggable="false" src={thumbUrl(img.r2_key)} crossorigin="anonymous" onload={(e) => healThumb(e, img.r2_key)} alt={g.name} loading="lazy" decoding="async" title="Click to set the focal point · drag to move" style="object-position:{img.crop_x ?? 50}% {img.crop_y ?? 50}%" onclick={(e) => setFocal(e, img)} />
+							<img draggable="false" src={thumbUrl(img.r2_key)} crossorigin="anonymous" onload={(e) => healThumb(e, img.r2_key)} alt={g.name} loading="lazy" decoding="async" style="object-position:{img.crop_x ?? 50}% {img.crop_y ?? 50}%" />
 							<figcaption>{g.cap}</figcaption>
 							<button class="tile-x" title="Delete this photo" aria-label="Delete this {g.name.toLowerCase()} photo" onclick={() => deleteImg(img.id)}>✕</button>
 						</figure>
@@ -1311,7 +1301,6 @@
 	.tile { position: relative; margin: 0; padding: 0; aspect-ratio: 1 / 1; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #FAFAFA; }
 	.tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
 	.tile.fit img { object-fit: contain; padding: 6px; box-sizing: border-box; }
-	.tile img.focal { cursor: crosshair; }
 	.tile figcaption, .tile .cap { position: absolute; left: 6px; bottom: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; color: #fff; background: rgba(24, 24, 27, 0.66); border-radius: 5px; padding: 2px 6px; pointer-events: none; }
 	.tile-flag { position: absolute; left: 6px; top: 6px; font-size: 10.5px; font-weight: 700; color: #92400E; background: #FDE9C8; border-radius: 5px; padding: 2px 6px; }
 	.tile-x { position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; color: #fff; background: rgba(24, 24, 27, 0.7); border: none; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity .12s; }
