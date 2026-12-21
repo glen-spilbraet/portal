@@ -17,13 +17,14 @@
 
 	// Compact "3D box · Flat · 2 content · 3 people" summary chips for a card.
 	function groupSummary(assets) {
-		const c = { box3d: 0, flat: 0, content: 0, people: 0 };
+		const c = { box3d: 0, flat: 0, content: 0, people: 0, context: 0 };
 		for (const a of assets) c[a.group] = (c[a.group] ?? 0) + 1;
 		const out = [];
 		if (c.box3d) out.push('3D box');
 		if (c.flat) out.push('Flat front');
 		if (c.content) out.push(`${c.content} content`);
 		if (c.people) out.push(`${c.people} people`);
+		if (c.context) out.push(`${c.context} context`);
 		return out;
 	}
 

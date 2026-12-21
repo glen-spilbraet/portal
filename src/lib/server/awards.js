@@ -366,9 +366,10 @@ export async function getMediaAssetLibrary(db, mediaId) {
 	const sheetIds = [...sheetBySku.values()].map((s) => s.id);
 	// Best product name per sheet (en > da > sv > no).
 	const nameBySheet = new Map();
-	// Content + people-playing images per sheet.
+	// Content, people-playing and context images per sheet.
 	const contentBySheet = new Map();
 	const peopleBySheet = new Map();
+	const contextBySheet = new Map();
 	for (const b of chunk(sheetIds, 50)) {
 		const ph = b.map(() => '?').join(',');
 		const names = (await db.prepare(
@@ -382,11 +383,11 @@ export async function getMediaAssetLibrary(db, mediaId) {
 		}
 		const imgs = (await db.prepare(
 			`SELECT sheet_id, r2_key, type FROM sheet_images
-			  WHERE sheet_id IN (${ph}) AND type IN ('content','people_playing')
+			  WHERE sheet_id IN (${ph}) AND type IN ('content','people_playing','context')
 			  ORDER BY display_order ASC, created_at ASC`
 		).bind(...b).all()).results ?? [];
 		for (const im of imgs) {
-			const target = im.type === 'content' ? contentBySheet : peopleBySheet;
+			const target = im.type === 'content' ? contentBySheet : im.type === 'context' ? contextBySheet : peopleBySheet;
 			let arr = target.get(im.sheet_id);
 			if (!arr) { arr = []; target.set(im.sheet_id, arr); }
 			arr.push(im.r2_key);
@@ -398,6 +399,7 @@ export async function getMediaAssetLibrary(db, mediaId) {
 		const sid = sheet?.id ?? null;
 		const content = sid ? (contentBySheet.get(sid) ?? []) : [];
 		const people = sid ? (peopleBySheet.get(sid) ?? []) : [];
+		const context = sid ? (contextBySheet.get(sid) ?? []) : [];
 		const box3d = sheet?.box_image_key || null;
 		const flat = sheet?.box_flat_image_key || null;
 		const assets = [
@@ -405,11 +407,12 @@ export async function getMediaAssetLibrary(db, mediaId) {
 			...(flat ? [{ group: 'flat', label: 'Flat front', key: flat }] : []),
 			...content.map((k, i) => ({ group: 'content', label: `Content ${i + 1}`, key: k })),
 			...people.map((k, i) => ({ group: 'people', label: `People playing ${i + 1}`, key: k })),
+			...context.map((k, i) => ({ group: 'context', label: `Context ${i + 1}`, key: k })),
 		];
 		return {
 			sku,
 			name: (sid && nameBySheet.get(sid)?.value) || sku,
-			thumb: box3d || flat || content[0] || people[0] || null,
+			thumb: box3d || flat || content[0] || people[0] || context[0] || null,
 			assets,
 			assetCount: assets.length,
 		};

@@ -254,7 +254,7 @@
 				{#each data.photos as p, j}
 					<button class="photo" class:sel={picks[pickerFor] === j} onclick={() => choosePhoto(j)}>
 						<img src="/api/img/{p.key}?size=400" alt="" loading="lazy" />
-						{#if p.type === 'content'}<span class="tag">Content</span>{/if}
+						{#if p.type === 'content'}<span class="tag">Content</span>{:else if p.type === 'context'}<span class="tag">Context</span>{/if}
 						{#if picks[pickerFor] === j}<span class="check">✓</span>{/if}
 					</button>
 				{/each}

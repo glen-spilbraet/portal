@@ -21,7 +21,7 @@ export async function POST({ request, cookies, platform }) {
 	const formData = await request.formData();
 	const file = formData.get('file');
 	const sheetId = formData.get('sheetId')?.toString();
-	// 'box' (3D) | 'box_flat' | 'grid'/'people_playing' | 'content'
+	// 'box' (3D) | 'box_flat' | 'grid'/'people_playing' | 'content' | 'context'
 	const type = formData.get('type')?.toString() ?? 'grid';
 	const order = parseInt(formData.get('order')?.toString() ?? '0');
 
@@ -44,7 +44,7 @@ export async function POST({ request, cookies, platform }) {
 	if (!/^[A-Za-z0-9-]+$/.test(sheetId)) error(400, 'Invalid sheetId');
 	const ext = imageExt(file);
 	const imageId = crypto.randomUUID();
-	const folder = ['box', 'box_flat', 'content', 'grid', 'people_playing'].includes(type) ? type : 'grid';
+	const folder = ['box', 'box_flat', 'content', 'context', 'grid', 'people_playing'].includes(type) ? type : 'grid';
 	const r2Key = `${sheetId}/${folder}/${imageId}.${ext}`;
 
 	const buffer = await file.arrayBuffer();
@@ -74,8 +74,8 @@ export async function POST({ request, cookies, platform }) {
 			await updateSheet(db, sheetId, { box_image_key: r2Key, box_processed: processed });
 		}
 	} else {
-		// 'content' → webshop content set; anything else → the people-playing grid.
-		const imgType = type === 'content' ? 'content' : 'people_playing';
+		// 'content' → webshop content set; 'context' → context photos; anything else → the people-playing grid.
+		const imgType = type === 'content' || type === 'context' ? type : 'people_playing';
 		await addImage(db, imageId, sheetId, r2Key, order, imgType);
 	}
 

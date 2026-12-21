@@ -247,12 +247,12 @@ export async function buildShopFeed(db, salesDb, origin, opts = {}) {
 
 	/** @type {Record<string, string[]>} */
 	const gallery = {};
-	/** @type {Record<string, { content: string[], people_playing: string[] }>} */
+	/** @type {Record<string, { content: string[], people_playing: string[], context: string[] }>} */
 	const typed = {};
 	for (const r of /** @type {any[]} */ (imgRes.results ?? [])) {
 		(gallery[r.sheet_id] ??= []).push(r.r2_key);
-		const t = (typed[r.sheet_id] ??= { content: [], people_playing: [] });
-		(r.type === 'content' ? t.content : t.people_playing).push(r.r2_key);
+		const t = (typed[r.sheet_id] ??= { content: [], people_playing: [], context: [] });
+		(r.type === 'content' ? t.content : r.type === 'context' ? t.context : t.people_playing).push(r.r2_key);
 	}
 
 	// Awards keyed by every SKU an instance names (main + additional products):
@@ -322,6 +322,7 @@ export async function buildShopFeed(db, salesDb, origin, opts = {}) {
 				flat: imgUrl(s.box_flat_image_key), // flat front
 				content: (typed[s.id]?.content ?? []).map(imgUrl).filter(Boolean),
 				people_playing: (typed[s.id]?.people_playing ?? []).map(imgUrl).filter(Boolean),
+				context: (typed[s.id]?.context ?? []).map(imgUrl).filter(Boolean),
 				// All gallery images untyped, for shops that predate the typed lists.
 				gallery: (gallery[s.id] ?? []).map(imgUrl).filter(Boolean)
 			},

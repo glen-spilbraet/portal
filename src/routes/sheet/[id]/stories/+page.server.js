@@ -26,10 +26,11 @@ export async function load({ params, url, platform, parent }) {
 	if (!sheet) error(404, 'Sheet not found');
 
 	const primary = sheet.primary_language ?? 'en';
-	const [translations, people, content, badges] = await Promise.all([
+	const [translations, people, content, context, badges] = await Promise.all([
 		getTranslations(db, params.id),
 		getImages(db, params.id, 'people_playing'),
 		getImages(db, params.id, 'content'),
+		getImages(db, params.id, 'context'),
 		getBadgesForSku(db, sheet.sku, new Date().toISOString().slice(0, 10)),
 	]);
 
@@ -60,7 +61,7 @@ export async function load({ params, url, platform, parent }) {
 		attrs: { age: f.age ?? null, time: f.time ?? null, players: f.players ?? null },
 		boxImageKey: sheet.box_image_key || sheet.box_flat_image_key || null, // 3D → flat front
 		// People-playing photos first; content photos as a fallback pool.
-		photos: [...people.map((r) => ({ ...img(r), type: 'people_playing' })), ...content.map((r) => ({ ...img(r), type: 'content' }))],
+		photos: [...people.map((r) => ({ ...img(r), type: 'people_playing' })), ...content.map((r) => ({ ...img(r), type: 'content' })), ...context.map((r) => ({ ...img(r), type: 'context' }))],
 		badges,
 	};
 }
