@@ -5,8 +5,8 @@ import { listEvents } from '$lib/server/events.js';
 
 export async function load({ parent, platform, url }) {
 	const { user } = await parent();
-	// Hidden tool — admin only for now (not wired into nav or a permission set).
-	if (user?.role !== 'admin') error(403, "You don't have access to this section.");
+	// Needs the `tasks` permission — the root layout has already checked it
+	// (sectionForPath), with "simulate user" taken into account.
 
 	const initialPanel = url.searchParams.get('v') || 'my';
 

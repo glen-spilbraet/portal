@@ -106,6 +106,7 @@ export function sectionForPath(pathname) {
 	if (pathname.startsWith('/awards'))                      return 'awards';
 	if (pathname.startsWith('/initiatives'))                 return 'initiatives';
 	if (pathname.startsWith('/events'))                      return 'events';
+	if (pathname.startsWith('/tasks'))                       return 'tasks';
 	return null;
 }
 
@@ -128,6 +129,9 @@ export function ruleFor(pathname, method) {
 		if (pathname.startsWith('/api/planograms'))     return { perm: 'planograms' };
 		if (pathname.startsWith('/api/data-products'))  return { perm: 'data' };
 		if (pathname.startsWith('/api/mail'))           return { perm: 'mail' };
+		if (pathname.startsWith('/api/tasks'))          return { perm: 'tasks' };
+		// The Marketing Wheel is a hidden admin tool (its page checks the same).
+		if (pathname.startsWith('/api/wheel'))          return { admin: true };
 		// The item library is maintained by admins; the planogram editor reads from it.
 		if (pathname.startsWith('/api/item-library'))   return read ? { anyPerm: ['planograms'] } : { admin: true };
 		return null; // signed-in allowed user; the endpoint's own check decides the rest

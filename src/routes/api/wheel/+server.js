@@ -1,12 +1,12 @@
 import { json, error } from '@sveltejs/kit';
-import { requireTasks } from '$lib/server/tasksAuth.js';
+import { requireWheelAdmin } from '$lib/server/tasksAuth.js';
 import { searchSheets } from '$lib/db.js';
 import * as W from '$lib/server/wheel.js';
 import { sheetName } from '$lib/languages.js';
 
 /** Picker search: ?type=product|series|publisher&q=… */
 export async function GET(event) {
-	const { db, salesDb } = await requireTasks(event); // admin-only guard (shared with /tasks)
+	const { db, salesDb } = await requireWheelAdmin(event);
 	const type = event.url.searchParams.get('type');
 	const q = (event.url.searchParams.get('q') ?? '').trim();
 	if (q.length < 2) return json([]);
@@ -26,7 +26,7 @@ export async function GET(event) {
 
 /** All mutations: { op, id?, ...payload } */
 export async function POST(event) {
-	const { db, email } = await requireTasks(event);
+	const { db, email } = await requireWheelAdmin(event);
 	const body = await event.request.json().catch(() => ({}));
 	const { op, id, ...p } = body ?? {};
 	try {

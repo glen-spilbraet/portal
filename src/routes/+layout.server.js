@@ -108,6 +108,7 @@ export async function load({ cookies, url, route, platform, locals }) {
 		const fallback = [
 			['product', '/product'],
 			['forecast', '/forecast'],
+			['tasks', '/tasks'],
 			['awards', '/awards'],
 			['initiatives', '/initiatives'],
 			['events', '/events'],

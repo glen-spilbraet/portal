@@ -44,6 +44,7 @@ export async function PUT({ params, request, cookies, platform }) {
 	if (typeof body.access_warehouse    === 'boolean') patch.access_warehouse    = body.access_warehouse    ? 1 : 0;
 	if (typeof body.access_initiatives  === 'boolean') patch.access_initiatives  = body.access_initiatives  ? 1 : 0;
 	if (typeof body.access_shop_content === 'boolean') patch.access_shop_content = body.access_shop_content ? 1 : 0;
+	if (typeof body.access_tasks        === 'boolean') patch.access_tasks        = body.access_tasks        ? 1 : 0;
 
 	if (Object.keys(patch).length === 0) error(400, 'Nothing to update');
 	await updatePermissionSet(db, params.id, patch);
