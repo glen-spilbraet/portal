@@ -52,6 +52,7 @@ export async function POST({ request, cookies, platform }) {
 		warehouse:   body.access_warehouse   === true,
 		initiatives: body.access_initiatives === true,
 		shop_content: body.access_shop_content === true,
+		tasks:       body.access_tasks       === true,
 	};
 	await createPermissionSet(db, id, name, access);
 	return json({ id, name, ...body }, { status: 201 });

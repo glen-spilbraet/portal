@@ -7,7 +7,7 @@
 
 	// New set form
 	let newName = $state('');
-	let newAccess = $state({ stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false, shop_content: false });
+	let newAccess = $state({ stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false, shop_content: false, tasks: false });
 	let creating = $state(false);
 	let createError = $state('');
 	let showCreate = $state(false);
@@ -41,12 +41,14 @@
 		{ key: 'initiatives', label: 'Initiatives' },
 		{ key: 'reports',     label: 'Reports' },
 		{ key: 'knowledge',   label: 'Knowledge' },
+		{ key: 'tasks',       label: 'Tasks' },
 	];
 
 	// Grouped by the app's nav structure, for an easier overview.
 	const LABEL = Object.fromEntries(SECTIONS.map((s) => [s.key, s.label]));
 	const GROUPS = [
 		{ label: 'Stats',  keys: ['stats', 'stats_all', 'product', 'forecast', 'reports', 'credit_notes', 'warehouse'] },
+		{ label: 'Tasks',  keys: ['tasks'] },
 		{ label: 'Sales',  keys: ['sheets', 'sheets_edit', 'shop_content', 'catalogues', 'planograms', 'awards', 'initiatives', 'price_lists', 'mail'] },
 		{ label: 'Orders', keys: ['orders', 'q4_orders', 'order_conf', 'rest_check', 'price_sync'] },
 		{ label: 'Events', keys: ['events'] },
@@ -88,6 +90,7 @@
 					access_warehouse:   newAccess.warehouse,
 					access_initiatives: newAccess.initiatives,
 					access_shop_content: newAccess.shop_content,
+					access_tasks: newAccess.tasks,
 				})
 			});
 			if (!res.ok) throw new Error((await res.json()).message ?? 'Failed');
@@ -119,9 +122,10 @@
 				access_warehouse:   newAccess.warehouse    ? 1 : 0,
 				access_initiatives: newAccess.initiatives  ? 1 : 0,
 				access_shop_content: newAccess.shop_content ? 1 : 0,
+				access_tasks: newAccess.tasks ? 1 : 0,
 			}];
 			newName = '';
-			newAccess = { stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false, shop_content: false };
+			newAccess = { stats: true, stats_all: false, sheets: true, sheets_edit: true, catalogues: true, planograms: true, data: true, price_lists: false, orders: false, mail: false, product: false, forecast: false, awards: false, rest_check: false, price_sync: false, events: false, order_conf: false, reports: false, knowledge: false, credit_notes: false, q4_orders: false, warehouse: false, initiatives: false, shop_content: false, tasks: false };
 			showCreate = false;
 		} catch (e) {
 			createError = e.message;
@@ -157,6 +161,7 @@
 			access_warehouse:   !!set.access_warehouse,
 			access_initiatives: !!set.access_initiatives,
 			access_shop_content: !!set.access_shop_content,
+			access_tasks: !!set.access_tasks,
 		};
 	}
 
@@ -199,6 +204,7 @@
 					access_warehouse:   e.access_warehouse,
 					access_initiatives: e.access_initiatives,
 					access_shop_content: e.access_shop_content,
+					access_tasks: e.access_tasks,
 				})
 			});
 			if (!res.ok) throw new Error('Failed to save');
@@ -229,6 +235,7 @@
 				access_warehouse:   e.access_warehouse    ? 1 : 0,
 				access_initiatives: e.access_initiatives  ? 1 : 0,
 				access_shop_content: e.access_shop_content ? 1 : 0,
+				access_tasks: e.access_tasks ? 1 : 0,
 			});
 			cancelEdit(id);
 		} catch (err) {

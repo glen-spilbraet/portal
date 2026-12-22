@@ -506,7 +506,7 @@
 {/snippet}
 
 <div class="page">
-	<AppNav active="" user={data.user} />
+	<AppNav active="tasks" user={data.user} />
 
 	<div class="workspace" bind:this={workspaceEl}>
 		<!-- Left: board list (room for future view types) -->
