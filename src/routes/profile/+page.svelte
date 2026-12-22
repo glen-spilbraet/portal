@@ -69,28 +69,39 @@
 	<section class="card">
 		<div class="photo-row">
 			<div class="avatar">
-				{#if p.photo_key}<img src={`/api/img/${p.photo_key}`} alt="" />{:else}<span>{displayName[0]?.toUpperCase()}</span>{/if}
+				{#if p.photo}<img src={p.photo} alt="" />{:else}<span>{displayName[0]?.toUpperCase()}</span>{/if}
 			</div>
-			<div class="photo-actions">
-				<input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onchange={upload} hidden />
-				<button class="btn primary" onclick={() => fileInput?.click()} disabled={uploading}>{uploading ? 'Uploading…' : p.photo_key ? 'Change photo' : 'Upload photo'}</button>
-				{#if p.photo_key}<button class="btn" onclick={removePhoto} disabled={uploading}>Remove</button>{/if}
-				<small>A clear head-and-shoulders photo works best; it is cropped to a square.</small>
-			</div>
+			{#if p.synced}
+				<p class="synced">Edited in the {#if data.websiteAdmin}<a href={data.websiteAdmin} target="_blank" rel="noopener">website admin</a>{:else}website admin{/if}.</p>
+			{:else}
+				<div class="photo-actions">
+					<input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onchange={upload} hidden />
+					<button class="btn primary" onclick={() => fileInput?.click()} disabled={uploading}>{uploading ? 'Uploading…' : p.photo ? 'Change photo' : 'Upload photo'}</button>
+					{#if p.photo}<button class="btn" onclick={removePhoto} disabled={uploading}>Remove</button>{/if}
+					<small>A clear head-and-shoulders photo works best; it is cropped to a square.</small>
+				</div>
+			{/if}
 		</div>
 
 		<div class="fields">
 			<label>Name<input class="in" value={p.name || p.first_name || ''} disabled /></label>
 			<label>Email<input class="in" value={p.email} disabled /></label>
-			<label>Title <span class="opt">optional</span><input class="in" bind:value={title} maxlength="60" placeholder="Key Account Manager" /></label>
-			<label>Phone<input class="in" bind:value={phone} type="tel" maxlength="24" placeholder="+45 12 34 56 78" /></label>
+			{#if p.synced}
+				<label>Title<input class="in" value={p.job_title ?? ''} disabled /></label>
+				<label>Phone<input class="in" value={p.phone ?? ''} disabled /></label>
+			{:else}
+				<label>Title <span class="opt">optional</span><input class="in" bind:value={title} maxlength="60" placeholder="Key Account Manager" /></label>
+				<label>Phone<input class="in" bind:value={phone} type="tel" maxlength="24" placeholder="+45 12 34 56 78" /></label>
+			{/if}
 		</div>
 
-		<div class="foot">
-			<button class="btn primary" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-			{#if saved}<span class="ok">Saved</span>{/if}
-			{#if problem}<span class="bad">{problem}</span>{/if}
-		</div>
+		{#if !p.synced}
+			<div class="foot">
+				<button class="btn primary" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+				{#if saved}<span class="ok">Saved</span>{/if}
+				{#if problem}<span class="bad">{problem}</span>{/if}
+			</div>
+		{/if}
 	</section>
 </main>
 
@@ -104,6 +115,8 @@
 	.avatar span { font-size: 36px; font-weight: 800; color: #A1A1AA; }
 	.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 	.photo-actions small { flex-basis: 100%; color: #A1A1AA; font-size: 12px; }
+	.synced { margin: 0; font-size: 13px; color: #71717A; }
+	.synced a { color: #B15A12; font-weight: 700; }
 	.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
 	label { display: block; font-size: 12px; font-weight: 700; color: #52525B; }
 	.opt { font-weight: 500; color: #A1A1AA; margin-left: 4px; }

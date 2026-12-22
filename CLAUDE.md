@@ -42,6 +42,8 @@ to opening a PR or pushing to another branch.
 ## Build / checks
 
 - `npm run build` — production build (must pass before pushing).
+- `npm test` — unit tests (Node's own test runner, `src/**/*.test.js`; D1 is an
+  in-memory SQLite). Keep tested modules free of `$lib` imports.
 - `npx svelte-check --threshold error` — type check (pre-existing implicit-`any`
   warnings exist; don't treat those as new failures).
 
@@ -69,3 +71,14 @@ to opening a PR or pushing to another branch.
   The same run's stock (`sales_sheets.rb_*`) is served to the shops by
   `GET /api/shop/stock` (as_of = `rb_sync_meta` id 1); each shop reads it at
   :25 every hour, so its in/low/out stock is at most ~1 hour behind Rackbeat.
+- **Staff profiles come from the website** (`src/lib/server/employeeSync.js`,
+  table `website_employees`, migration 0146): photo, name, title and phone are
+  read from the website's employee feed (`EMPLOYEE_FEED_URL` var, Bearer
+  `EMPLOYEE_FEED_KEY` secret, same value as the website's). A Portal user whose
+  email is in the feed shows the website's values, read-only on /profile and
+  Admin → Profiles and in `GET /api/shop/reps`; other users keep their own
+  profile on `allowed_users`. Synced when the website calls
+  `POST /api/website-webhook` (`{ type: 'employees' }`, same key), every night
+  with the lagersystem-sync worker's `/api/warehouse/warm` call (Pages has no
+  cron), and by the button on Admin → Profiles. Without the key nothing is read
+  and everyone keeps their own profile.
