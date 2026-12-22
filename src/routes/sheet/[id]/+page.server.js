@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { getSheet, getTranslations, getImages, getVideos, getArticles, getGlobalLabels, listCtaVersions, getCtaVersionTranslations } from '$lib/db.js';
 import { fetchSalesPrices } from '$lib/server/rackbeat.js';
 import { getBadgesForSku } from '$lib/server/awards.js';
@@ -14,7 +14,13 @@ export async function load({ params, url, platform }) {
 	if (!db) error(500, 'DB unavailable');
 
 	const sheet = await getSheet(db, params.id);
-	if (!sheet) error(404, 'Sheet not found');
+	if (!sheet) {
+		// The B2B shop's staff corner only knows the SKU: /sheet/<SKU> opens that
+		// product's sheet (the newest one, as the shop feed picks).
+		const bySku = await db.prepare('SELECT id FROM sales_sheets WHERE lower(trim(sku)) = lower(trim(?)) ORDER BY updated_at DESC LIMIT 1').bind(params.id).first();
+		if (bySku?.id) redirect(307, `/sheet/${encodeURIComponent(String(bySku.id))}${url.search}`);
+		error(404, 'Sheet not found');
+	}
 
 	const apiKey = platform?.env?.RACKBEAT_API_KEY;
 	const [allTranslations, images, contentImages, contextImages, rawVideos, rawArticles, globalLabels, ctaVersions, salesPrices] = await Promise.all([

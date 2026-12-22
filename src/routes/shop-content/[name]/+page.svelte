@@ -6,8 +6,15 @@
 
 	let { data } = $props();
 
-	/** Series whose editor is open. @type {string | null} */
-	let open = $state(null);
+	import { page } from '$app/state';
+	import { onMount, untrack } from 'svelte';
+
+	/** Series whose editor is open; ?series=<name> (the B2B shop's staff corner) opens that one. @type {string | null} */
+	let open = $state(untrack(() => {
+		const wanted = page.url.searchParams.get('series')?.trim().toLowerCase();
+		return (wanted && data.series.find((/** @type {any} */ s) => String(s.name).trim().toLowerCase() === wanted)?.id) || null;
+	}));
+	onMount(() => { if (open != null) document.querySelector('.row.open')?.scrollIntoView({ block: 'center' }); });
 </script>
 
 <svelte:head><title>Publishers — {data.name}</title></svelte:head>
