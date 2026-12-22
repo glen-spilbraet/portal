@@ -17,11 +17,11 @@ export async function listActivities(db) {
 	return r.results ?? [];
 }
 
-export async function createActivity(db, { name, color: c }) {
+export async function createActivity(db, { name, color: c, group_id }) {
 	const id = uid();
 	const pos = await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM wheel_activities').first();
-	await db.prepare('INSERT INTO wheel_activities (id, name, color, position) VALUES (?,?,?,?)')
-		.bind(id, str(name, 80) ?? 'Activity', color(c, '#F57832'), pos?.p ?? 0).run();
+	await db.prepare('INSERT INTO wheel_activities (id, name, color, position, group_id) VALUES (?,?,?,?,?)')
+		.bind(id, str(name, 80) ?? 'Activity', color(c, '#F57832'), pos?.p ?? 0, str(group_id, 64)).run();
 	return id;
 }
 
@@ -30,8 +30,42 @@ export async function updateActivity(db, id, patch) {
 	if ('name' in patch) { sets.push('name = ?'); vals.push(str(patch.name, 80) ?? 'Activity'); }
 	if ('color' in patch) { sets.push('color = ?'); vals.push(color(patch.color, '#F57832')); }
 	if ('position' in patch) { sets.push('position = ?'); vals.push(Number(patch.position) || 0); }
+	if ('group_id' in patch) { sets.push('group_id = ?'); vals.push(str(patch.group_id, 64)); }
 	if (!sets.length) return;
 	await db.prepare(`UPDATE wheel_activities SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
+}
+
+// ── Activity groups (a group holds the colour of its activities) ─────────────
+
+export async function listActivityGroups(db) {
+	const r = await db.prepare('SELECT * FROM wheel_activity_groups ORDER BY position, created_at').all();
+	return r.results ?? [];
+}
+
+export async function createActivityGroup(db, { name, color: c }) {
+	const id = uid();
+	const pos = await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM wheel_activity_groups').first();
+	const g = { id, name: str(name, 80) ?? 'Group', color: color(c, '#F57832'), position: pos?.p ?? 0 };
+	await db.prepare('INSERT INTO wheel_activity_groups (id, name, color, position) VALUES (?,?,?,?)')
+		.bind(g.id, g.name, g.color, g.position).run();
+	return g;
+}
+
+export async function updateActivityGroup(db, id, patch) {
+	const sets = [], vals = [];
+	if ('name' in patch) { sets.push('name = ?'); vals.push(str(patch.name, 80) ?? 'Group'); }
+	if ('color' in patch) { sets.push('color = ?'); vals.push(color(patch.color, '#F57832')); }
+	if ('position' in patch) { sets.push('position = ?'); vals.push(Number(patch.position) || 0); }
+	if (!sets.length) return;
+	await db.prepare(`UPDATE wheel_activity_groups SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
+}
+
+/** Delete a group — its activities stay, ungrouped (back on their own colour). */
+export async function deleteActivityGroup(db, id) {
+	await db.batch([
+		db.prepare('UPDATE wheel_activities SET group_id = NULL WHERE group_id = ?').bind(id),
+		db.prepare('DELETE FROM wheel_activity_groups WHERE id = ?').bind(id),
+	]);
 }
 
 /** Archive (soft) — keeps history on existing items intact but hides it everywhere. */

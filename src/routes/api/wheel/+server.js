@@ -40,6 +40,9 @@ export async function POST(event) {
 			case 'activity.create': return json({ id: await W.createActivity(db, p) });
 			case 'activity.update': await W.updateActivity(db, id, p); return json({ ok: true });
 			case 'activity.archive': await W.archiveActivity(db, id); return json({ ok: true });
+			case 'group.create':    return json(await W.createActivityGroup(db, p));
+			case 'group.update':    await W.updateActivityGroup(db, id, p); return json({ ok: true });
+			case 'group.delete':    await W.deleteActivityGroup(db, id); return json({ ok: true });
 		}
 	} catch (e) {
 		error(400, /** @type {any} */ (e)?.message || 'Bad request');
