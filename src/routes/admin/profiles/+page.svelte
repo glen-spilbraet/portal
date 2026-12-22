@@ -1,10 +1,11 @@
 <script>
 	import AppNav from '$lib/components/AppNav.svelte';
+	import { invalidateAll } from '$app/navigation';
 	import { squareJpeg } from '$lib/profilePhoto.js';
 
 	let { data } = $props();
 
-	/** @typedef {{ email: string, role: string, name: string | null, first_name: string | null, department: string | null, phone: string | null, job_title: string | null, photo_key: string | null, profile_updated_at: string | null }} Profile */
+	/** @typedef {{ email: string, role: string, name: string | null, first_name: string | null, department: string | null, phone: string | null, job_title: string | null, photo: string | null, profile_updated_at: string | null, synced: boolean }} Profile */
 
 	/** @type {Profile[]} */
 	let rows = $state([]);
@@ -23,7 +24,7 @@
 	const nameOf = (/** @type {Profile} */ p) => p.name || p.first_name || '';
 	const counts = $derived({
 		all: rows.length,
-		photo: rows.filter((r) => !r.photo_key).length,
+		photo: rows.filter((r) => !r.photo).length,
 		title: rows.filter((r) => !r.job_title).length,
 		phone: rows.filter((r) => !r.phone).length,
 	});
@@ -31,7 +32,7 @@
 	const shown = $derived.by(() => {
 		const needle = q.trim().toLowerCase();
 		const list = rows.filter((r) => {
-			if (missing === 'photo' && r.photo_key) return false;
+			if (missing === 'photo' && r.photo) return false;
 			if (missing === 'title' && r.job_title) return false;
 			if (missing === 'phone' && r.phone) return false;
 			if (!needle) return true;
@@ -53,7 +54,7 @@
 
 	/** @param {Profile} r @param {'name' | 'job_title' | 'phone'} field @param {string} value */
 	async function saveField(r, field, value) {
-		if (value.trim() === before.trim()) return;
+		if (r.synced || value.trim() === before.trim()) return;
 		if (field === 'phone' && value.trim() && value.replace(/\D/g, '').length < 6) { status[r.email] = 'Not a valid phone number'; return; }
 		status[r.email] = 'saving';
 		try {
@@ -105,7 +106,7 @@
 			form.append('email', r.email);
 			const res = await fetch('/api/profile/photo', { method: 'POST', body: form });
 			if (!res.ok) throw new Error((await res.text()) || 'Upload failed');
-			r.photo_key = (await res.json()).key;
+			r.photo = `/api/img/${(await res.json()).key}`;
 			r.profile_updated_at = new Date().toISOString();
 			flashSaved(r.email);
 		} catch (err) {
@@ -120,11 +121,27 @@
 		try {
 			const res = await fetch(`/api/profile/photo?email=${encodeURIComponent(r.email)}`, { method: 'DELETE' });
 			if (!res.ok) throw new Error((await res.text()) || 'Could not remove');
-			r.photo_key = null;
+			r.photo = null;
 			flashSaved(r.email);
 		} catch (err) {
 			status[r.email] = err instanceof Error ? err.message : String(err);
 		}
+	}
+
+	const WEBSITE_NOTE = 'Edited in the website admin';
+	let syncing = $state(false);
+	let syncNote = $state('');
+
+	/** Read the website's employee feed now. */
+	async function syncNow() {
+		syncing = true; syncNote = '';
+		try {
+			const res = await fetch('/api/admin/profiles/sync', { method: 'POST' });
+			const out = await res.json().catch(() => ({}));
+			if (!res.ok || !out.ok) throw new Error(out.error || out.message || 'Could not sync');
+			syncNote = out.status === 'synced' ? `${out.changed + out.removed} updated` : 'Up to date';
+			await invalidateAll();
+		} catch (e) { syncNote = e instanceof Error ? e.message : String(e); } finally { syncing = false; }
 	}
 
 	/** @param {string | null} iso */
@@ -139,7 +156,7 @@
 	}
 
 	/** @param {Profile} r */
-	const complete = (r) => [r.photo_key, r.job_title, r.phone].filter(Boolean).length;
+	const complete = (r) => [r.photo, r.job_title, r.phone].filter(Boolean).length;
 </script>
 
 <svelte:head><title>Profiles · Admin</title></svelte:head>
@@ -165,6 +182,13 @@
 			<button class:on={missing === 'title'} onclick={() => (missing = 'title')}>No title <b>{counts.title}</b></button>
 			<button class:on={missing === 'phone'} onclick={() => (missing = 'phone')}>No phone <b>{counts.phone}</b></button>
 		</div>
+		{#if data.feedOn}
+			<div class="sync">
+				{#if syncNote}<span>{syncNote}</span>{:else if data.feed?.error}<span class="bad" title={data.feed.error}>Last sync failed</span>{/if}
+				<button onclick={syncNow} disabled={syncing} title={data.feed?.checked_at ? `Website employees, last read ${when(data.feed.checked_at).toLowerCase()}` : 'Website employees'}>{syncing ? 'Syncing…' : 'Sync from website'}</button>
+				{#if data.websiteAdmin}<a href={data.websiteAdmin} target="_blank" rel="noopener">Website admin</a>{/if}
+			</div>
+		{/if}
 	</div>
 
 	<div class="table">
@@ -182,28 +206,28 @@
 			{@const st = status[r.email]}
 			<div class="tr">
 				<div class="photo-cell">
-					<button class="avatar" onclick={() => pickPhoto(r)} disabled={st === 'uploading'} title={r.photo_key ? 'Change photo' : 'Upload photo'}>
-						{#if r.photo_key}<img src={`/api/img/${r.photo_key}`} alt="" loading="lazy" />{:else}<span class="initial">{(nameOf(r) || r.email)[0]?.toUpperCase()}</span>{/if}
-						<span class="cam" class:busy={st === 'uploading'}>
+					<button class="avatar" class:fixed={r.synced} onclick={() => pickPhoto(r)} disabled={r.synced || st === 'uploading'} title={r.synced ? WEBSITE_NOTE : r.photo ? 'Change photo' : 'Upload photo'}>
+						{#if r.photo}<img src={r.photo} alt="" loading="lazy" />{:else}<span class="initial">{(nameOf(r) || r.email)[0]?.toUpperCase()}</span>{/if}
+						{#if !r.synced}<span class="cam" class:busy={st === 'uploading'}>
 							{#if st === 'uploading'}<span class="spin"></span>{:else}
 								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
 							{/if}
-						</span>
+						</span>{/if}
 					</button>
 				</div>
 
 				<div class="name-cell">
-					<input class="cell strong" value={nameOf(r)} placeholder="Name" maxlength="80"
+					<input class="cell strong" value={nameOf(r)} placeholder="Name" maxlength="80" readonly={r.synced}
 						onfocus={(e) => (before = e.currentTarget.value)} onkeydown={cellKey}
 						onblur={(e) => saveField(r, 'name', e.currentTarget.value)} />
-					<span class="email">{r.email}{#if r.role === 'admin'}<em>admin</em>{/if}</span>
+					<span class="email">{r.email}{#if r.role === 'admin'}<em>admin</em>{/if}{#if r.synced}<em class="web" title={WEBSITE_NOTE}>website</em>{/if}</span>
 				</div>
 
-				<input class="cell" value={r.job_title ?? ''} placeholder="—" maxlength="60"
+				<input class="cell" value={r.job_title ?? ''} placeholder="—" maxlength="60" readonly={r.synced}
 					onfocus={(e) => (before = e.currentTarget.value)} onkeydown={cellKey}
 					onblur={(e) => saveField(r, 'job_title', e.currentTarget.value)} />
 
-				<input class="cell mono" type="tel" value={r.phone ?? ''} placeholder="—" maxlength="24"
+				<input class="cell mono" type="tel" value={r.phone ?? ''} placeholder="—" maxlength="24" readonly={r.synced}
 					onfocus={(e) => (before = e.currentTarget.value)} onkeydown={cellKey}
 					onblur={(e) => saveField(r, 'phone', e.currentTarget.value)} />
 
@@ -211,7 +235,7 @@
 
 				<span class="upd">
 					<span class="dots" title={`${complete(r)} of 3 filled (photo, title, phone)`}>
-						{#each [r.photo_key, r.job_title, r.phone] as f}<i class:f={!!f}></i>{/each}
+						{#each [r.photo, r.job_title, r.phone] as f}<i class:f={!!f}></i>{/each}
 					</span>
 					{when(r.profile_updated_at)}
 				</span>
@@ -220,7 +244,7 @@
 					{#if st === 'saving'}<span class="state">Saving…</span>
 					{:else if st === 'saved'}<span class="state ok">✓ Saved</span>
 					{:else if st && st !== 'uploading'}<span class="state bad" title={st}>{st}</span>{/if}
-					{#if r.photo_key}
+					{#if r.photo && !r.synced}
 						<button class="icon" onclick={() => removePhoto(r)} title="Remove photo" aria-label="Remove photo">
 							<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
 						</button>
@@ -253,6 +277,12 @@
 	.chips button.on { background: #18181B; border-color: #18181B; color: #fff; }
 	.chips button.on b { color: #F4CE7A; }
 
+	.sync { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #71717A; }
+	.sync button { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 600; color: #52525B; cursor: pointer; }
+	.sync button:disabled { opacity: 0.6; }
+	.sync a { color: #B15A12; font-weight: 700; text-decoration: none; }
+	.sync .bad { color: #c23b26; font-weight: 700; }
+
 	.table { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 	.tr { display: grid; grid-template-columns: 64px minmax(200px, 1.6fr) minmax(140px, 1.2fr) minmax(140px, 1fr) 130px 140px 96px; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid #F4EBD3; }
 	.tr:not(.th):hover { background: #FFFBF2; }
@@ -276,6 +306,11 @@
 	.cell:focus { outline: 0; background: #fff; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 120, 50, 0.1); }
 	.cell.strong { font-weight: 700; color: #18181B; font-size: 14px; }
 	.cell.mono { font-variant-numeric: tabular-nums; }
+	.cell[readonly] { cursor: default; }
+	.cell[readonly]:hover { background: transparent; }
+	.cell[readonly]:focus { background: transparent; border-color: transparent; box-shadow: none; }
+	.avatar.fixed { cursor: default; }
+	.email em.web { color: #1F6F4A; background: #E3F4EA; }
 	.name-cell { min-width: 0; }
 	.email { display: block; font-size: 12px; color: #A1A1AA; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.email em { font-style: normal; margin-left: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: #B15A12; background: #FFF1D6; padding: 1px 6px; border-radius: 999px; }

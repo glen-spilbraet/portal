@@ -1,5 +1,5 @@
 import { json, error } from '@sveltejs/kit';
-import { profileTarget } from '$lib/server/profile.js';
+import { profileTarget, assertEditable } from '$lib/server/profile.js';
 import { notifyShops } from '$lib/server/shopNotify.js';
 
 /** Photos arrive already cropped square and resized in the browser (/profile). */
@@ -16,6 +16,7 @@ async function setPhoto(db, bucket, email, key) {
 export async function POST({ request, cookies, platform }) {
 	const form = await request.formData();
 	const { db, target } = await profileTarget(cookies, platform, form.get('email')?.toString());
+	await assertEditable(db, target);
 	const bucket = platform?.env?.IMAGES;
 	if (!bucket) error(500, 'Storage unavailable');
 	const file = form.get('file');
@@ -33,6 +34,7 @@ export async function POST({ request, cookies, platform }) {
 /** DELETE /api/profile/photo?email= — remove a profile photo. */
 export async function DELETE({ url, cookies, platform }) {
 	const { db, target } = await profileTarget(cookies, platform, url.searchParams.get('email'));
+	await assertEditable(db, target);
 	const bucket = platform?.env?.IMAGES;
 	if (!bucket) error(500, 'Storage unavailable');
 	await setPhoto(db, bucket, target, null);

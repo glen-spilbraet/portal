@@ -39,7 +39,7 @@ const PUBLIC = [
 	'/share/', '/planograms/share/', '/events/share/', '/events/guru/',
 	'/tombola/', '/signup/', '/reports/share/', '/media/',
 	'/oauth/', '/[x+2e]well-known/', '/mcp',
-	'/api/shop/', '/api/warehouse/warm',
+	'/api/shop/', '/api/warehouse/warm', '/api/website-webhook',
 	'/api/share/', '/api/planograms/share/', '/api/events/share/', '/api/events/guru/',
 	'/api/tombola/', '/api/errors', '/api/admin/simulate/end',
 	'/api/img/',

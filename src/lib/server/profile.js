@@ -1,10 +1,13 @@
 import { error } from '@sveltejs/kit';
 import { verifySession } from '$lib/auth.js';
 import { getAllowedUser } from '$lib/db.js';
+import { isSynced, shownProfileOf, shownProfiles } from './employeeSync.js';
 
 /**
  * Portal user profiles (photo, phone, title), kept by each user on /profile
  * and shown to their customers in the B2B shop. Admins may edit anyone's.
+ * A user whose email is in the website's employee feed shows the website's
+ * values instead and cannot be edited here (employeeSync.js).
  */
 
 /**
@@ -24,15 +27,18 @@ export async function profileTarget(cookies, platform, email) {
 	return { db, me, target, admin };
 }
 
-/** @param {any} db @param {string} email */
-export function getProfile(db, email) {
-	return db.prepare('SELECT email, name, first_name, department, phone, job_title, photo_key, profile_updated_at FROM allowed_users WHERE email = ?').bind(email).first();
-}
+/**
+ * The profile as shown: { email, role, name, first_name, department, phone, job_title, photo, profile_updated_at, synced }.
+ * @param {any} db @param {string} email
+ */
+export const getProfile = (db, email) => shownProfileOf(db, email);
 
 /** Every user's profile, for Admin → Profiles. @param {any} db */
-export async function listProfiles(db) {
-	const rows = await db.prepare('SELECT email, role, name, first_name, department, phone, job_title, photo_key, profile_updated_at FROM allowed_users ORDER BY COALESCE(NULLIF(name, \'\'), first_name, email) COLLATE NOCASE').all();
-	return rows.results ?? [];
+export const listProfiles = (db) => shownProfiles(db);
+
+/** Refuse a save for a profile that is the website's. @param {any} db @param {string} email */
+export async function assertEditable(db, email) {
+	if (await isSynced(db, email)) error(409, 'This profile is edited in the website admin');
 }
 
 /** A phone number as typed, tidied: digits, spaces, + and - only. '' = none. @param {unknown} v */

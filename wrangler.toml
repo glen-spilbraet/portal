@@ -20,11 +20,16 @@ database_id = "2dca2f5d-21fd-4515-ba49-d5970c249571"
 WEBSITE_SIGNUP_ORIGINS = "dk=https://spilbraet.dk,se=https://bradspel.se,no=https://brettspill.no"
 # Event changes are pushed to both website environments (both read this production Portal); see websiteNotify.js.
 WEBSITE_WEBHOOK_URLS = "https://spilbraet.dk/api/portal-webhook,https://dev.spilbraet.dk/api/portal-webhook"
+# Staff photo, name, title and phone are read from the website's employee feed (employeeSync.js).
+# The key goes in the EMPLOYEE_FEED_KEY secret (the same value as the website's); without it nothing is read.
+EMPLOYEE_FEED_URL = "https://spilbraet.dk/api/employees"
 
 [env.preview.vars]
 ENVIRONMENT = "dev"
 # Event sign-up pages live on the website (see eventSignups.js); dev Portal → dev domains.
 WEBSITE_SIGNUP_ORIGINS = "dk=https://dev.spilbraet.dk,se=https://dev.bradspel.se,no=https://dev.brettspill.no"
+# Employee feed (employeeSync.js): the dev Portal reads the dev website's employees.
+EMPLOYEE_FEED_URL = "https://dev.spilbraet.dk/api/employees"
 
 [[env.preview.d1_databases]]
 binding = "DB"
