@@ -31,10 +31,11 @@
 	const marketTotal = $derived(Math.max(1, (data?.market ?? []).reduce((s, m) => s + (m[primary] || 0), 0)));
 	const chartHasPrev = $derived((data?.chart?.monthly ?? []).some((m) => m.revenuePrev > 0 || m.unitsPrev > 0));
 	// Best sellers can break down by product or — when the report's products have
-	// series — by series. The Series tab only appears if there's series data.
-	let breakdown = $state('products');
+	// series — by series. The Series tab only appears if there's series data,
+	// and is then the first tab and the one shown until the user picks another.
+	let breakdown = $state(null);
 	const hasSeries = $derived((data?.topSeries ?? []).length > 0);
-	const by = $derived(hasSeries ? breakdown : 'products');
+	const by = $derived(hasSeries ? (breakdown ?? 'series') : 'products');
 	const seriesRows = $derived(
 		[...(data?.topSeries ?? [])].sort((a, b) => (a.none - b.none) || (b.total[primary] - a.total[primary]))
 	);
@@ -144,8 +145,8 @@
 		<div class="block-head">
 			{#if hasSeries}
 				<div class="bs-tabs" role="tablist" aria-label="Break down best sellers by">
-					<button class="bs-tab" class:on={by === 'products'} role="tab" aria-selected={by === 'products'} onclick={() => (breakdown = 'products')}>Products</button>
 					<button class="bs-tab" class:on={by === 'series'} role="tab" aria-selected={by === 'series'} onclick={() => (breakdown = 'series')}>Series</button>
+					<button class="bs-tab" class:on={by === 'products'} role="tab" aria-selected={by === 'products'} onclick={() => (breakdown = 'products')}>Products</button>
 				</div>
 			{:else}
 				<h3>Best sellers</h3>
