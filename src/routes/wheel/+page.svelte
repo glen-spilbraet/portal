@@ -1,7 +1,7 @@
 <script>
 	import AppNav from '$lib/components/AppNav.svelte';
 	import { goto } from '$app/navigation';
-	import { fade, scale } from 'svelte/transition';
+	import { fade, scale, slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 
 	// Shared motion: modals ease in a touch slower than they leave.
@@ -13,7 +13,17 @@
 	// Writable deriveds: reset from the server on year change, mutated locally after saves.
 	let items = $derived(data.items ?? []);
 	let themes = $derived(data.themes ?? []);
-	let activities = $derived(data.activities ?? []);
+	let rawActivities = $derived(data.activities ?? []);
+	let groups = $derived(data.groups ?? []);
+	const groupById = $derived(Object.fromEntries(groups.map((g) => [g.id, g])));
+	// The group holds the colour; an activity without a group keeps its own.
+	const activities = $derived(rawActivities.map((a) => {
+		const g = groupById[a.group_id];
+		return { ...a, group_id: g ? a.group_id : null, own_color: a.color, color: g?.color ?? a.color };
+	}));
+	const ungrouped = $derived(activities.filter((a) => !a.group_id));
+	/** @param {string} gid */
+	const inGroup = (gid) => activities.filter((a) => a.group_id === gid);
 	const year = $derived(data.year);
 
 	// ── Calendar maths (ISO weeks, UTC to dodge DST) ─────────────────────────
@@ -88,7 +98,27 @@
 	const actById = $derived(Object.fromEntries(activities.map((a) => [a.id, a])));
 	/** @type {any} */
 	let activityFilter = $state(null);
-	const matches = (it) => !activityFilter || it.activity_ids.includes(activityFilter);
+	/** @type {any} */
+	let groupFilter = $state(null);
+	const matches = (it) => activityFilter ? it.activity_ids.includes(activityFilter)
+		: groupFilter ? it.activity_ids.some((id) => actById[id]?.group_id === groupFilter)
+		: true;
+	/** @param {string} id */
+	function filterActivity(id) { groupFilter = null; activityFilter = activityFilter === id ? null : id; }
+	/** @param {string} id */
+	function filterGroup(id) { activityFilter = null; groupFilter = groupFilter === id ? null : id; }
+
+	// Collapsed groups in the sidebar (remembered per browser)
+	/** @type {Record<string, boolean>} */
+	let collapsed = $state({});
+	$effect(() => {
+		try { collapsed = JSON.parse(localStorage.getItem('wheel.collapsedGroups') || '{}') ?? {}; } catch { /* ignore */ }
+	});
+	/** @param {string} id */
+	function toggleGroup(id) {
+		collapsed = { ...collapsed, [id]: !collapsed[id] };
+		try { localStorage.setItem('wheel.collapsedGroups', JSON.stringify(collapsed)); } catch { /* ignore */ }
+	}
 
 	const byWeek = $derived.by(() => {
 		const m = {};
@@ -145,7 +175,7 @@
 		return { type, idx, name: type === 'month' ? p.name : `${p.name} ${year}`, weeks: ws, items: list, themes: th };
 	}
 	function dotColors(it) {
-		const cs = it.activity_ids.map((id) => actById[id]?.color).filter(Boolean);
+		const cs = [...new Set(it.activity_ids.map((id) => actById[id]?.color).filter(Boolean))];
 		return cs.length ? cs : ['#A1A1AA'];
 	}
 	function pie(cx, cy, r, colors) {
@@ -281,23 +311,44 @@
 	}
 
 	// Activities management
-	let newAct = $state({ name: '', color: '#7C3AED' });
+	let newAct = $state({ name: '', color: '#7C3AED', group_id: '' });
 	async function addActivity() {
 		if (!newAct.name.trim()) return;
-		const { id } = await api('activity.create', newAct);
-		activities = [...activities, { id, name: newAct.name.trim(), color: newAct.color }];
-		newAct = { name: '', color: ACT_COLORS[(activities.length) % ACT_COLORS.length] };
+		const group_id = newAct.group_id || null;
+		const { id } = await api('activity.create', { ...newAct, group_id });
+		rawActivities = [...rawActivities, { id, name: newAct.name.trim(), color: newAct.color, group_id }];
+		newAct = { name: '', color: ACT_COLORS[(rawActivities.length) % ACT_COLORS.length], group_id: newAct.group_id };
 	}
 	async function patchActivity(a, patch) {
 		await api('activity.update', { id: a.id, ...patch });
-		activities = activities.map((x) => (x.id === a.id ? { ...x, ...patch } : x));
+		rawActivities = rawActivities.map((x) => (x.id === a.id ? { ...x, ...patch } : x));
 	}
 	async function archiveActivity(a) {
 		if (!confirm(`Remove "${a.name}" from the activity list? It's also removed from planned instances.`)) return;
 		await api('activity.archive', { id: a.id });
-		activities = activities.filter((x) => x.id !== a.id);
+		rawActivities = rawActivities.filter((x) => x.id !== a.id);
 		items = items.map((i) => ({ ...i, activity_ids: i.activity_ids.filter((x) => x !== a.id) }));
 		if (activityFilter === a.id) activityFilter = null;
+	}
+
+	// Activity groups
+	let newGroup = $state({ name: '', color: '#0891B2' });
+	async function addGroup() {
+		if (!newGroup.name.trim()) return;
+		const g = await api('group.create', newGroup);
+		groups = [...groups, g];
+		newGroup = { name: '', color: ACT_COLORS[(groups.length + 4) % ACT_COLORS.length] };
+	}
+	async function patchGroup(g, patch) {
+		await api('group.update', { id: g.id, ...patch });
+		groups = groups.map((x) => (x.id === g.id ? { ...x, ...patch } : x));
+	}
+	async function deleteGroup(g) {
+		if (!confirm(`Delete the group "${g.name}"? Its activities are kept, without a group.`)) return;
+		await api('group.delete', { id: g.id });
+		groups = groups.filter((x) => x.id !== g.id);
+		rawActivities = rawActivities.map((x) => (x.group_id === g.id ? { ...x, group_id: null } : x));
+		if (groupFilter === g.id) groupFilter = null;
 	}
 
 	const ACT_COLORS = ['#F57832', '#2563EB', '#DC2626', '#7C3AED', '#0891B2', '#CA8A04', '#DB2777', '#16A34A', '#475569'];
@@ -341,6 +392,7 @@
 
 	// Sidebar lists
 	const actCounts = $derived(Object.fromEntries(activities.map((a) => [a.id, items.filter((i) => i.activity_ids.includes(a.id)).length])));
+	const groupCounts = $derived(Object.fromEntries(groups.map((g) => [g.id, items.filter((i) => i.activity_ids.some((id) => actById[id]?.group_id === g.id)).length])));
 	const upcoming = $derived(currentWeek == null ? [] : items.filter((i) => i.week >= currentWeek && i.week < currentWeek + 4).sort((a, b) => a.week - b.week));
 </script>
 
@@ -562,17 +614,48 @@
 					<span class="sec-label">Activities</span>
 					<button class="link" onclick={() => { modal = 'activities'; }}>Edit list</button>
 				</div>
-				{#each activities as a (a.id)}
-					<button class="legend" class:active={activityFilter === a.id} class:muted={activityFilter && activityFilter !== a.id}
-						onclick={() => (activityFilter = activityFilter === a.id ? null : a.id)}
+				{#each groups as g (g.id)}
+					{@const open = !collapsed[g.id]}
+					<div class="grp" class:muted={(groupFilter && groupFilter !== g.id) || (activityFilter && actById[activityFilter]?.group_id !== g.id)}>
+						<button class="chev" class:open aria-expanded={open} aria-label="{open ? 'Collapse' : 'Expand'} {g.name}" onclick={() => toggleGroup(g.id)}>
+							<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						</button>
+						<button class="legend grp-head" class:active={groupFilter === g.id} onclick={() => filterGroup(g.id)}
+							title={groupFilter === g.id ? 'Show all' : 'Highlight only this group'}>
+							<span class="swatch" style:background={g.color}></span>
+							<span class="lg-name">{g.name}</span>
+							<span class="lg-count">{groupCounts[g.id] ?? 0}</span>
+						</button>
+					</div>
+					{#if open}
+						<div class="grp-kids" transition:slide={{ duration: 160 }}>
+							{#each inGroup(g.id) as a (a.id)}
+								<button class="legend" class:active={activityFilter === a.id}
+									class:muted={(activityFilter && activityFilter !== a.id) || (groupFilter && groupFilter !== g.id)}
+									onclick={() => filterActivity(a.id)}
+									title={activityFilter === a.id ? 'Show all' : 'Highlight only this activity'}>
+									<span class="lg-name">{a.name}</span>
+									<span class="lg-count">{actCounts[a.id] ?? 0}</span>
+								</button>
+							{:else}
+								<p class="empty">No activities in this group.</p>
+							{/each}
+						</div>
+					{/if}
+				{/each}
+				{#each ungrouped as a (a.id)}
+					<button class="legend" class:nogrp={groups.length > 0} class:active={activityFilter === a.id}
+						class:muted={(activityFilter && activityFilter !== a.id) || groupFilter}
+						onclick={() => filterActivity(a.id)}
 						title={activityFilter === a.id ? 'Show all' : 'Highlight only this activity'}>
 						<span class="swatch" style:background={a.color}></span>
 						<span class="lg-name">{a.name}</span>
 						<span class="lg-count">{actCounts[a.id] ?? 0}</span>
 					</button>
-				{:else}
-					<p class="empty">No activities yet.</p>
 				{/each}
+				{#if !activities.length && !groups.length}
+					<p class="empty">No activities yet.</p>
+				{/if}
 			</section>
 
 			<section>
@@ -606,6 +689,27 @@
 		</aside>
 	</div>
 </div>
+
+{#snippet actPill(a)}
+	{@const on = itemDraft.activity_ids.includes(a.id)}
+	<button class="act-pill" class:on style:--c={a.color} onclick={() => toggleAct(a.id)}>
+		<span class="mini" style:background={a.color}></span>{a.name}
+	</button>
+{/snippet}
+
+{#snippet actRow(a)}
+	<div class="act-row" class:kid={a.group_id}>
+		{#if !a.group_id}<input type="color" value={a.own_color} onchange={(e) => patchActivity(a, { color: e.currentTarget.value })} />{/if}
+		<input class="grow" value={a.name} aria-label="Activity name" onchange={(e) => e.currentTarget.value.trim() && patchActivity(a, { name: e.currentTarget.value.trim() })} />
+		{#if groups.length}
+			<select value={a.group_id ?? ''} aria-label="Group" onchange={(e) => patchActivity(a, { group_id: e.currentTarget.value || null })}>
+				<option value="">No group</option>
+				{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+			</select>
+		{/if}
+		<button class="icon-btn" title="Remove" onclick={() => archiveActivity(a)}>×</button>
+	</div>
+{/snippet}
 
 <!-- ── Tooltip ────────────────────────────────────────────────────── -->
 {#if tip && !modal}
@@ -787,13 +891,19 @@
 
 			<label class="fl">Activities</label>
 			<div class="act-pills">
-				{#each activities as a (a.id)}
-					{@const on = itemDraft.activity_ids.includes(a.id)}
-					<button class="act-pill" class:on style:--c={a.color} onclick={() => toggleAct(a.id)}>
-						<span class="mini" style:background={a.color}></span>{a.name}
-					</button>
+				{#each groups as g (g.id)}
+					{@const list = inGroup(g.id)}
+					{#if list.length}
+						<div class="pill-grp">
+							<span class="pill-label">{g.name}</span>
+							{#each list as a (a.id)}{@render actPill(a)}{/each}
+						</div>
+					{/if}
 				{/each}
-				<button class="link" onclick={() => { modal = 'activities'; }}>Edit list</button>
+				<div class="pill-grp">
+					{#each ungrouped as a (a.id)}{@render actPill(a)}{/each}
+					<button class="link" onclick={() => { modal = 'activities'; }}>Edit list</button>
+				</div>
 			</div>
 
 			<label class="fl" for="it-notes">Notes</label>
@@ -860,17 +970,31 @@
 			<button class="icon-btn" onclick={() => { modal = itemDraft ? 'item' : null; }} aria-label="Close">×</button>
 		</header>
 		<div class="form">
-			{#each activities as a (a.id)}
-				<div class="act-row">
-					<input type="color" value={a.color} onchange={(e) => patchActivity(a, { color: e.currentTarget.value })} />
-					<input class="grow" value={a.name} onchange={(e) => e.currentTarget.value.trim() && patchActivity(a, { name: e.currentTarget.value.trim() })} />
-					<button class="icon-btn" title="Remove" onclick={() => archiveActivity(a)}>×</button>
+			{#each groups as g (g.id)}
+				<div class="act-row grp-row">
+					<input type="color" value={g.color} title="Group colour" onchange={(e) => patchGroup(g, { color: e.currentTarget.value })} />
+					<input class="grow" value={g.name} aria-label="Group name" onchange={(e) => e.currentTarget.value.trim() && patchGroup(g, { name: e.currentTarget.value.trim() })} />
+					<button class="icon-btn" title="Delete group" onclick={() => deleteGroup(g)}>×</button>
 				</div>
+				{#each inGroup(g.id) as a (a.id)}{@render actRow(a)}{/each}
 			{/each}
+			{#if groups.length && ungrouped.length}<span class="fl">No group</span>{/if}
+			{#each ungrouped as a (a.id)}{@render actRow(a)}{/each}
 			<div class="act-row new">
-				<input type="color" bind:value={newAct.color} />
+				{#if !newAct.group_id}<input type="color" bind:value={newAct.color} />{/if}
 				<input class="grow" bind:value={newAct.name} placeholder="New activity, e.g. Instagram post" onkeydown={(e) => e.key === 'Enter' && addActivity()} />
+				{#if groups.length}
+					<select bind:value={newAct.group_id} aria-label="Group">
+						<option value="">No group</option>
+						{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+					</select>
+				{/if}
 				<button class="btn" onclick={addActivity} disabled={busy || !newAct.name.trim()}>Add</button>
+			</div>
+			<div class="act-row">
+				<input type="color" bind:value={newGroup.color} />
+				<input class="grow" bind:value={newGroup.name} placeholder="New group, e.g. Newsletters" onkeydown={(e) => e.key === 'Enter' && addGroup()} />
+				<button class="btn" onclick={addGroup} disabled={busy || !newGroup.name.trim()}>Add group</button>
 			</div>
 			{#if errMsg}<p class="err">{errMsg}</p>{/if}
 		</div>
@@ -941,6 +1065,15 @@
 	.legend:hover, .up:hover { background: #FFF6DA; }
 	.legend.active { background: #FDEFE2; font-weight: 800; }
 	.legend.muted { opacity: .45; }
+	.grp { display: flex; align-items: center; transition: opacity .12s; }
+	.grp.muted { opacity: .45; }
+	.grp .legend { flex: 1; min-width: 0; font-weight: 800; color: #18181B; padding-left: 4px; }
+	.chev { width: 22px; height: 28px; flex-shrink: 0; border: 0; background: none; border-radius: 6px; color: #A1A1AA; display: inline-flex; align-items: center; justify-content: center; transition: background-color .16s ease, color .16s ease; }
+	.chev:hover { background: #FFF6DA; color: #52525B; }
+	.chev svg { transition: transform .16s ease; }
+	.chev.open svg { transform: rotate(90deg); }
+	.grp-kids { display: flex; flex-direction: column; gap: 2px; padding-left: 47px; }
+	.legend.nogrp { margin-left: 22px; width: calc(100% - 22px); padding-left: 4px; }
 	.swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 	.swatch.bar { width: 18px; height: 8px; border-radius: 4px; }
 	.lg-name, .up-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1045,7 +1178,9 @@
 	.pk-results button:hover { background: #FFF6DA; }
 	.pk-results small { color: #A1A1AA; font-size: 12px; }
 	.pk-none { font-size: 13px; color: #A1A1AA; padding: 6px 2px; }
-	.act-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+	.act-pills { display: flex; flex-direction: column; gap: 8px; }
+	.pill-grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+	.pill-label { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #A1A1AA; width: 100%; }
 	.act-pill { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #E4E4E7; background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700; color: #52525B; }
 	.act-pill.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, white); color: #18181B; }
 	.swatches { display: flex; gap: 8px; align-items: center; }
@@ -1053,7 +1188,11 @@
 	.sw.on { box-shadow: 0 0 0 2px #18181B; }
 	input[type=color] { width: 32px; height: 30px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
 	.act-row { display: flex; align-items: center; gap: 8px; }
-	.act-row .grow { flex: 1; }
+	.act-row .grow { flex: 1; min-width: 0; }
+	.form .act-row select { width: 140px; flex-shrink: 0; }
+	.act-row.grp-row { margin-top: 10px; }
+	.act-row.grp-row .grow { font-weight: 800; }
+	.act-row.kid { padding-left: 40px; }
 	.act-row.new { margin-top: 8px; padding-top: 10px; border-top: 1px dashed #EDE7D6; }
 	.err { color: var(--danger); font-size: 13px; font-weight: 600; margin-top: 6px; }
 

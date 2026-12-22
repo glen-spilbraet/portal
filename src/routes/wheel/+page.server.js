@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { listActivities, listItems, listThemes } from '$lib/server/wheel.js';
+import { listActivities, listActivityGroups, listItems, listThemes } from '$lib/server/wheel.js';
 
 export async function load({ parent, platform, url }) {
 	const { user } = await parent();
@@ -13,10 +13,11 @@ export async function load({ parent, platform, url }) {
 	const y = Number(url.searchParams.get('year'));
 	const year = Number.isInteger(y) && y > 2000 && y < 2100 ? y : thisYear;
 
-	const [activities, items, themes] = await Promise.all([
+	const [activities, groups, items, themes] = await Promise.all([
 		listActivities(db),
+		listActivityGroups(db),
 		listItems(db, year),
 		listThemes(db, year),
 	]);
-	return { user, year, activities, items, themes };
+	return { user, year, activities, groups, items, themes };
 }
