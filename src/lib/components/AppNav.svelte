@@ -1,4 +1,6 @@
 <script>
+	import UserAvatar from './UserAvatar.svelte';
+
 	let { active = 'sheets', user = null } = $props();
 
 	// Permissions — default to full access so the nav never breaks if not provided
@@ -205,7 +207,7 @@
 		{#if user?.email}
 			<div class="nav-group user-menu">
 				<button class="nav-top user-btn">
-					<div class="user-avatar">{displayName[0]?.toUpperCase() ?? '?'}</div>
+					<UserAvatar photo={user.photo} name={displayName} size={26} />
 					{displayName}
 				</button>
 				<div class="dropdown dropdown-right">
@@ -421,15 +423,6 @@
 		gap: 7px;
 	}
 	.user-btn:hover { background: #F4F4F5; color: #18181B; }
-
-	.user-avatar {
-		width: 24px; height: 24px;
-		background: #FFE6A5; color: #7B3803;
-		border-radius: 50%;
-		display: flex; align-items: center; justify-content: center;
-		font-size: 11px; font-weight: 800;
-		flex-shrink: 0;
-	}
 
 	.chevron {
 		opacity: 0.6;

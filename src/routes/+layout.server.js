@@ -1,6 +1,7 @@
 import { redirect, error } from '@sveltejs/kit';
 import { verifySession, createSession, sessionAgeMs } from '$lib/auth.js';
 import { getAllowedUser, getUserPermissions } from '$lib/db.js';
+import { shownProfileOf } from '$lib/server/employeeSync.js';
 import { sectionForPath, isSheetEditPath, isPublicRoute, sessionSecret } from '$lib/server/access.js';
 
 const SESSION_TTL_S = 7 * 24 * 60 * 60;
@@ -144,10 +145,15 @@ export async function load({ cookies, url, route, platform, locals }) {
 		error(403, "You don't have edit access to Sheets.");
 	}
 
+	// Profile photo for the top bar (of the simulated user while simulating). Never worth failing a page for.
+	let photo = null;
+	try { photo = (await shownProfileOf(db, simulatedAs?.email ?? user.email))?.photo ?? null; } catch { /* no photo */ }
+
 	return {
 		isDev,
 		user: {
 			email:       user.email,
+			photo,
 			role:        effectiveRole,
 			name:        user.name,
 			first_name:  effectiveFirstName,

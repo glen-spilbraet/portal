@@ -1,5 +1,6 @@
 <script>
 	import AppNav from '$lib/components/AppNav.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
 	import { replaceState } from '$app/navigation';
@@ -94,7 +95,7 @@
 		const mine = tasks.filter((t) => createdByMe(t) && notHidden(t));
 		const map = new Map();
 		for (const t of mine) { const k = t.assignee_email ?? '__none'; if (!map.has(k)) map.set(k, []); map.get(k).push(t); }
-		const entries = [...map.entries()].map(([k, arr]) => ({ key: k, label: k === '__none' ? 'Unassigned' : userName(k), tasks: arr.sort(byDue) }));
+		const entries = [...map.entries()].map(([k, arr]) => ({ key: k, label: k === '__none' ? 'Unassigned' : userName(k), email: k === '__none' ? null : k, tasks: arr.sort(byDue) }));
 		entries.sort((a, b) => (a.key === '__none' ? 1 : 0) - (b.key === '__none' ? 1 : 0) || a.label.localeCompare(b.label));
 		return entries;
 	});
@@ -161,6 +162,7 @@
 
 	const taskCount = (boardId) => tasks.filter((t) => t.board_id === boardId).length;
 	const userName  = (email) => users.find((u) => u.email === email)?.name ?? (email ?? '');
+	const userPhoto = (email) => users.find((u) => u.email === email)?.photo ?? null;
 
 	function fmtDay(d) {
 		if (!d) return '';
@@ -475,13 +477,18 @@
 {/snippet}
 
 <!-- Overview table for the standard views (sections + a Board column) -->
+<!-- Assignee's profile photo (a dashed ring when nobody is assigned). -->
+{#snippet who(email, size = 24)}
+	<UserAvatar photo={userPhoto(email)} name={userName(email)} {size} empty={!email} />
+{/snippet}
+
 {#snippet otable(groups)}
 	{#if groups.length === 0}
 		<div class="empty-tasks">Nothing here yet.</div>
 	{:else}
 		{#each groups as g (g.key)}
 			<section class="ov-sec">
-				<header class="ov-sec-head"><span class="ov-sec-title">{g.label}</span><span class="ov-sec-count">{g.tasks.length}</span></header>
+				<header class="ov-sec-head">{#if g.email}{@render who(g.email, 22)}{/if}<span class="ov-sec-title">{g.label}</span><span class="ov-sec-count">{g.tasks.length}</span></header>
 				<table class="tasks ov">
 					<colgroup><col class="oc-name" /><col class="oc-board" /><col class="oc-status" /><col class="oc-prio" /><col class="oc-due" /></colgroup>
 					<thead><tr><th class="c-name">Task</th><th>Board</th><th class="ctr">Status</th><th class="ctr">Priority</th><th>Due date</th></tr></thead>
@@ -619,10 +626,13 @@
 										<input type="date" class="due-hidden" value={task.due_date ?? ''} onchange={(e) => patchTask(task, { due_date: e.currentTarget.value || null })} />
 									</td>
 									<td class="c-assignee">
-										<select class="assignee" value={task.assignee_email ?? ''} onchange={(e) => patchTask(task, { assignee_email: e.currentTarget.value || null })}>
-											<option value="">—</option>
-											{#each users as u}<option value={u.email}>{u.name}</option>{/each}
-										</select>
+										<div class="assign">
+											{@render who(task.assignee_email)}
+											<select class="assignee" value={task.assignee_email ?? ''} onchange={(e) => patchTask(task, { assignee_email: e.currentTarget.value || null })}>
+												<option value="">—</option>
+												{#each users as u}<option value={u.email}>{u.name}</option>{/each}
+											</select>
+										</div>
 									</td>
 								</tr>
 							{/each}
@@ -648,7 +658,7 @@
 										<div class="kc-pill">{@render pill(task, 'priority', PRIORITY_OPTS)}</div>
 										<div class="kc-foot">
 											{#if task.due_date}<span class="kc-due">{fmtDay(task.due_date)}</span>{/if}
-											{#if task.assignee_email}<span class="kc-who">{userName(task.assignee_email)}</span>{/if}
+											{#if task.assignee_email}<span class="kc-who">{@render who(task.assignee_email, 20)}{userName(task.assignee_email)}</span>{/if}
 											{#if task.associations.length}<span class="kc-links">{task.associations.length} linked</span>{/if}
 										</div>
 									</article>
@@ -725,7 +735,8 @@
 			<div class="pg-row"><span class="pg-k">Status</span><div class="pg-v">{@render pill(paneTask, 'status', STATUS_OPTS)}</div></div>
 			<div class="pg-row"><span class="pg-k">Priority</span><div class="pg-v">{@render pill(paneTask, 'priority', PRIORITY_OPTS)}</div></div>
 			<div class="pg-row"><span class="pg-k">Assigned to</span>
-				<div class="pg-v">
+				<div class="pg-v assign">
+					{@render who(paneTask.assignee_email, 28)}
 					<select class="assignee wide" value={paneTask.assignee_email ?? ''} onchange={(e) => patchTask(paneTask, { assignee_email: e.currentTarget.value || null })}>
 						<option value="">— Unassigned</option>
 						{#each users as u}<option value={u.email}>{u.name}</option>{/each}
@@ -808,7 +819,8 @@
 			<div class="pg-row"><span class="pg-k">Status</span><div class="pg-v">{@render pill(draft, 'status', STATUS_OPTS)}</div></div>
 			<div class="pg-row"><span class="pg-k">Priority</span><div class="pg-v">{@render pill(draft, 'priority', PRIORITY_OPTS)}</div></div>
 			<div class="pg-row"><span class="pg-k">Assigned to</span>
-				<div class="pg-v">
+				<div class="pg-v assign">
+					{@render who(draft.assignee_email, 28)}
 					<select class="assignee wide" value={draft.assignee_email ?? ''} onchange={(e) => (draft.assignee_email = e.currentTarget.value || null)}>
 						<option value="">— Unassigned</option>
 						{#each users as u}<option value={u.email}>{u.name}</option>{/each}
@@ -981,7 +993,7 @@
 	.c-name { min-width: 280px; }
 	.c-status, .c-prio { width: 170px; }
 	.c-due { width: 150px; }
-	.c-assignee { width: 170px; }
+	.c-assignee { width: 200px; }
 
 	.trow td { padding: 4px 16px; border-bottom: 1px solid #F4F1EA; background: #fff; vertical-align: middle; transition: background .1s; }
 	.trow:last-child td { border-bottom: 0; }
@@ -1009,6 +1021,10 @@
 	.assignee { width: 100%; border: 1px solid #ECECEF; background: #fff; border-radius: 7px; padding: 6px 9px; font-size: 13px; color: #3F3F46; }
 	.assignee:focus { outline: none; border-color: var(--accent); }
 	.assignee.wide { max-width: 260px; }
+	.assign { display: flex; align-items: center; gap: 8px; }
+	.assign .assignee { min-width: 0; flex: 1; }
+	.kc-who { display: inline-flex; align-items: center; gap: 5px; }
+	.ov-sec-head :global(.ua) { align-self: center; }
 
 	.empty-tasks { padding: 28px 12px; text-align: center; color: #A1A1AA; font-size: 14px; }
 	.linkish { border: 0; background: none; color: var(--accent); font-weight: 700; cursor: pointer; font-size: 14px; }
