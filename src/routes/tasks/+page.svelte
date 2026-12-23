@@ -1194,8 +1194,9 @@
 	.ov-fun-emoji { font-size: 36px; line-height: 1.2; }
 	.tasks.ov { table-layout: fixed; }
 	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; background: #52525B; color: #D4D4D8; border-bottom: 0; }
-	.ov-sec.overdue .tasks.ov thead th { background: #8F1D1D; color: #F7C1C1; }
-	.ov-sec.overdue .ov-sec-count { color: #F7C1C1; }
+	.ov-sec.overdue .tasks.ov thead th { background: #EADFC4; color: #7A6838; }
+	.ov-sec.overdue .ov-sec-title { color: #4A3B14; }
+	.ov-sec.overdue .ov-sec-count { color: #7A6838; }
 	.tasks.ov tbody td { padding-top: 0; padding-bottom: 0; height: 40px; }
 	.oc-board { width: 184px; } .oc-status { width: 160px; } .oc-prio { width: 160px; } .oc-due { width: 150px; }
 	.board-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ECECEF; background: #fff; border-radius: 7px; padding: 5px 9px; font-size: 12.5px; font-weight: 600; color: #52525B; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
