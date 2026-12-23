@@ -77,26 +77,65 @@
 	const today0 = new Date(); today0.setHours(0, 0, 0, 0);
 	const dowMon = (today0.getDay() + 6) % 7; // Mon = 0
 	const endThisWeek = new Date(today0.getTime() + (6 - dowMon) * MS);
-	const endNextWeek = new Date(endThisWeek.getTime() + 7 * MS);
 	function dueBucket(due) {
 		if (!due) return 'none';
 		const d = new Date(due + 'T00:00:00'); d.setHours(0, 0, 0, 0);
 		const diff = Math.round((d - today0) / MS);
 		if (diff < 0) return 'overdue';
 		if (diff === 0) return 'today';
-		if (diff === 1) return 'tomorrow';
 		if (d <= endThisWeek) return 'this_week';
-		if (d <= endNextWeek) return 'next_week';
-		return 'later';
+		return 'm-' + due.slice(0, 7); // later: one group per month
 	}
-	const DUE_ORDER = ['overdue', 'today', 'tomorrow', 'this_week', 'next_week', 'later', 'none'];
-	const DUE_LABEL = { overdue: 'Overdue', today: 'Due Today', tomorrow: 'Due Tomorrow', this_week: 'Due This Week', next_week: 'Due Next Week', later: 'Due Later', none: 'No due date' };
+	const DUE_LABEL = { overdue: 'Overdue', today: 'Due Today', this_week: 'Due This Week', none: 'No due date' };
+	const monthLabel = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 	const byDue = (a, b) => (a.due_date ?? '9999-12-31').localeCompare(b.due_date ?? '9999-12-31');
 
+	// Shown in "Due Today" / "Due This Week" when they are empty — one picked at random per visit.
+	const FUN_EMPTY = {
+		today: [
+			'🎲 Nothing due today. Go play a board game!',
+			'☕ All clear today. Put the kettle on and shuffle a deck.',
+			'🧩 No tasks today — a perfect day for a puzzle.',
+			'🛋️ Nothing to do today. Sofa, blanket, co-op game?',
+			'🃏 Today is task-free. Deal yourself a good hand.',
+			'🏆 Nothing due today. You already won this round!',
+			'🍪 Empty list today. Cookies and a quick filler game?',
+			'🎯 Zero tasks today. Time to finally read that rulebook.',
+			'🐑 Nothing today. Trade some sheep for wood instead.',
+			'🕯️ A quiet day. Light a candle and set up the board.'
+		],
+		this_week: [
+			'🎉 Nothing else this week. Game night is on!',
+			'🌿 The rest of the week is wide open. Roll for initiative.',
+			'🧸 A cosy, task-free week. Unbox something new!',
+			'🚂 No tasks this week — plenty of time to build that train route.',
+			'🍵 Calm week ahead. Tea, snacks and a long campaign?',
+			'🎲 The week is clear. The dice are waiting.',
+			'🦉 Nothing more this week. Wise move: play more games.',
+			'🏝️ Free week! Go and discover a new island, tile by tile.',
+			'✨ Nothing on the list this week. Sort your game shelf — or just admire it.',
+			'🐉 A week without tasks. The dragon can wait, but why should it?'
+		]
+	};
+	let funPick = $state(/** @type {Record<string, string> | null} */ (null));
+	onMount(() => {
+		const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+		funPick = { today: pick(FUN_EMPTY.today), this_week: pick(FUN_EMPTY.this_week) };
+	});
+
+	// Overdue (if any) → Due Today + Due This Week (always shown) → one group per later month → No due date.
 	function groupByDue(list) {
 		const buckets = {};
 		for (const t of list) (buckets[dueBucket(t.due_date)] ??= []).push(t);
-		return DUE_ORDER.filter((k) => buckets[k]?.length).map((k) => ({ key: k, label: DUE_LABEL[k], tasks: buckets[k].sort(byDue) }));
+		const grp = (k, label) => ({ key: k, label, tasks: (buckets[k] ?? []).sort(byDue) });
+		const months = Object.keys(buckets).filter((k) => k.startsWith('m-')).sort();
+		return [
+			...(buckets.overdue ? [grp('overdue', DUE_LABEL.overdue)] : []),
+			{ ...grp('today', DUE_LABEL.today), fun: true },
+			{ ...grp('this_week', DUE_LABEL.this_week), fun: true },
+			...months.map((k) => grp(k, monthLabel(k.slice(2)))),
+			...(buckets.none ? [grp('none', DUE_LABEL.none)] : [])
+		];
 	}
 
 	const myTasksGroups = $derived.by(() => groupByDue(tasks.filter((t) => t.assignee_email === userEmail && notHidden(t))));
@@ -578,7 +617,10 @@
 	{:else}
 		{#each groups as g (g.key)}
 			<section class="ov-sec">
-				<header class="ov-sec-head">{#if g.email}{@render who(g.email, 22)}{/if}<span class="ov-sec-title">{g.label}</span><span class="ov-sec-count">{g.tasks.length}</span></header>
+				<header class="ov-sec-head">{#if g.email}{@render who(g.email, 22)}{/if}<span class="ov-sec-title">{g.label}</span>{#if g.tasks.length}<span class="ov-sec-count">{g.tasks.length}</span>{/if}</header>
+				{#if g.tasks.length === 0}
+					<div class="ov-fun">{funPick?.[g.key] ?? ''}</div>
+				{:else}
 				<table class="tasks ov">
 					<colgroup><col class="oc-name" /><col class="oc-board" /><col class="oc-status" /><col class="oc-prio" /><col class="oc-due" /></colgroup>
 					<thead><tr><th class="c-name">Task</th><th>Board</th><th class="ctr">Status</th><th class="ctr">Priority</th><th>Due date</th></tr></thead>
@@ -597,6 +639,7 @@
 						{/each}
 					</tbody>
 				</table>
+				{/if}
 			</section>
 		{/each}
 	{/if}
@@ -1153,6 +1196,7 @@
 	.ov-sec-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 8px; }
 	.ov-sec-title { font-size: 13px; font-weight: 800; color: #18181B; }
 	.ov-sec-count { font-size: 12px; color: #A1A1AA; font-weight: 700; }
+	.ov-fun { min-height: 44px; display: flex; align-items: center; padding: 10px 16px; border: 1px dashed var(--border); border-radius: 10px; background: #FDFBF6; font-size: 13.5px; font-weight: 600; color: #71717A; }
 	.tasks.ov { table-layout: fixed; }
 	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; }
 	.tasks.ov tbody td { padding-top: 0; padding-bottom: 0; height: 40px; }
