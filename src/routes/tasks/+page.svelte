@@ -199,13 +199,18 @@
 	}
 
 	// ── Boards ──────────────────────────────────────────────────────────────────
-	async function addBoard() {
+	// "+ New board" opens the board dialog; the board is created on "Create board".
+	function addBoard() { boardCfg = { isNew: true }; cfgName = ''; cfgIcon = 'board'; }
+	async function createBoardCfg() {
+		const name = cfgName.trim();
+		if (!name || busy) return;
 		busy = true;
 		try {
-			const { id, name } = await api('/api/tasks/boards', 'POST', { name: 'New board' });
-			boards = [...boards, { id, name, position: boards.length, archived: 0, view_type: 'table', icon: 'board' }];
-			panel = id;
-		} finally { busy = false; }
+			const b = await api('/api/tasks/boards', 'POST', { name, icon: cfgIcon });
+			boards = [...boards, { id: b.id, name: b.name, position: boards.length, archived: 0, view_type: 'table', icon: cfgIcon }];
+			panel = b.id;
+			boardCfg = null;
+		} catch (e) { alert(e instanceof Error ? e.message : String(e)); } finally { busy = false; }
 	}
 	async function renameBoard(board, name) {
 		if (!name || name === board.name) return;
@@ -230,6 +235,7 @@
 	}
 	function closeBoardCfg() { boardCfg = null; }
 	async function saveBoardCfg() {
+		if (boardCfg?.isNew) return createBoardCfg();
 		const patch = {};
 		const nm = cfgName.trim();
 		if (nm && nm !== boardCfg.name) patch.name = nm;
@@ -978,9 +984,10 @@
 {#if boardCfg}
 	<div class="overlay high" onclick={closeBoardCfg} role="presentation"></div>
 	<div class="pick-modal bcfg" role="dialog" aria-modal="true">
-		<div class="pm-head"><strong>Board settings</strong><button class="pm-close" onclick={closeBoardCfg} aria-label="Close">×</button></div>
+		<div class="pm-head"><strong>{boardCfg.isNew ? 'New board' : 'Board settings'}</strong><button class="pm-close" onclick={closeBoardCfg} aria-label="Close">×</button></div>
 		<label class="cfg-label" for="cfg-name">Name</label>
-		<input id="cfg-name" class="pm-search" bind:value={cfgName} onkeydown={(e) => { if (e.key === 'Enter') saveBoardCfg(); }} />
+		<!-- svelte-ignore a11y_autofocus -->
+		<input id="cfg-name" class="pm-search" bind:value={cfgName} autofocus={!!boardCfg.isNew} onkeydown={(e) => { if (e.key === 'Enter') saveBoardCfg(); }} />
 		<div class="cfg-label">Icon</div>
 		<div class="icon-grid">
 			{#each ICON_KEYS as k (k)}
@@ -988,11 +995,17 @@
 			{/each}
 		</div>
 		<div class="bcfg-foot">
-			<button class="btn ghost" onclick={archiveBoard}>Archive</button>
-			<button class="btn ghost danger" onclick={deleteBoardCfg}>Delete</button>
+			{#if !boardCfg.isNew}
+				<button class="btn ghost" onclick={archiveBoard}>Archive</button>
+				<button class="btn ghost danger" onclick={deleteBoardCfg}>Delete</button>
+			{/if}
 			<div class="spacer"></div>
 			<button class="btn" onclick={closeBoardCfg}>Cancel</button>
-			<button class="btn primary" onclick={saveBoardCfg}>Save</button>
+			{#if boardCfg.isNew}
+				<button class="btn primary" onclick={createBoardCfg} disabled={busy || !cfgName.trim()}>Create board</button>
+			{:else}
+				<button class="btn primary" onclick={saveBoardCfg}>Save</button>
+			{/if}
 		</div>
 	</div>
 {/if}
