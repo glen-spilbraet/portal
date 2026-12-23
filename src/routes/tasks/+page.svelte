@@ -629,9 +629,6 @@
 						onclick={() => (panel = b.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); panel = b.id; } }}>
 						<span class="bico">{@render bicon(b.icon ?? 'board', 15)}</span>
 						<span class="bi-name">{b.name}</span>
-						<button class="bi-gear" onclick={(e) => openBoardCfg(b, e)} aria-label="Board settings" title="Board settings">
-							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-						</button>
 						<span class="bi-counts">
 							{#if boardOverdue(b.id)}<span class="bi-overdue" title="Overdue">{boardOverdue(b.id)}</span>{/if}
 							<span class="bi-count">{boardOpen(b.id)}</span>
@@ -664,7 +661,12 @@
 			{:else}
 				<header class="board-head">
 					<span class="board-ico">{@render bicon(selectedBoard.icon ?? 'board', 20)}</span>
-					<div class="board-title static">{selectedBoard.name}</div>
+					<div class="bt-wrap">
+						<div class="board-title static">{selectedBoard.name}</div>
+						<button class="bt-gear" onclick={(e) => openBoardCfg(selectedBoard, e)} aria-label="Board settings" title="Board settings">
+							<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+						</button>
+					</div>
 					<div class="board-meta">{boardTasks.length} {boardTasks.length === 1 ? 'task' : 'tasks'}</div>
 					<div class="spacer"></div>
 					<div class="head-group">
@@ -1023,10 +1025,6 @@
 	.board-item:hover { background: #F6F3EC; }
 	.board-item.active { background: #FDEFE2; color: #18181B; font-weight: 700; }
 	.bico, .vico { color: var(--accent); display: flex; align-items: center; flex-shrink: 0; }
-	.bi-gear { display: none; border: 0; background: none; cursor: pointer; color: #A1A1AA; padding: 3px; border-radius: 6px; margin-left: auto; }
-	.bi-gear:hover { color: #18181B; background: #EBE6DA; }
-	.is-board:hover .bi-gear { display: flex; }
-	.is-board:hover .bi-counts { display: none; }
 	.bi-counts { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 	.bi-overdue { font-size: 11px; font-weight: 800; color: #fff; background: var(--danger); border-radius: 999px; padding: 1px 7px; min-width: 18px; text-align: center; }
 	.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
@@ -1045,6 +1043,12 @@
 	.board-title:focus { outline: none; border-color: var(--accent); background: #fff; }
 	.board-title.static { cursor: default; }
 	.board-title.static:hover { border-color: transparent; }
+	/* Board settings: a quiet gear beside the title, shown on hover (no layout shift) */
+	.bt-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+	.bt-gear { display: flex; align-items: center; border: 0; background: none; cursor: pointer; color: #B4B4BC; padding: 5px; border-radius: 7px; opacity: 0; transition: opacity .12s, color .12s, background .12s; }
+	.bt-wrap:hover .bt-gear, .bt-gear:focus-visible { opacity: 1; }
+	.bt-gear:hover { color: #3F3F46; background: #E9E9EC; }
+	@media (hover: none) { .bt-gear { opacity: 1; } }
 	.board-meta { font-size: 13px; color: #A1A1AA; font-weight: 600; }
 	.spacer { flex: 1; }
 
