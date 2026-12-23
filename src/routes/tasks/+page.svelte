@@ -1187,16 +1187,16 @@
 	/* The group name is the first cell of a dark column-header row. */
 	.ov-h { display: inline-flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; vertical-align: middle; }
 	.ov-empty { background: #fff; border: 1px solid #EFECE4; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(100,60,0,.04); }
-	.ov-band { height: 40px; display: flex; align-items: center; padding: 0 16px; background: #52525B; }
-	.ov-sec-title { font-size: 13px; font-weight: 800; color: #fff; }
-	.ov-sec-count { font-size: 12px; color: #D4D4D8; font-weight: 700; }
+	.ov-band { height: 40px; display: flex; align-items: center; padding: 0 16px; background: #EADFC4; }
+	.ov-sec-title { font-size: 13px; font-weight: 800; color: #4A3B14; }
+	.ov-sec-count { font-size: 12px; color: #7A6838; font-weight: 700; }
 	.ov-fun { min-height: 124px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 20px 32px; text-align: center; font-size: 16px; font-weight: 600; color: #52525B; }
 	.ov-fun-emoji { font-size: 36px; line-height: 1.2; }
 	.tasks.ov { table-layout: fixed; }
-	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; background: #52525B; color: #D4D4D8; border-bottom: 0; }
-	.ov-sec.overdue .tasks.ov thead th { background: #EADFC4; color: #7A6838; }
-	.ov-sec.overdue .ov-sec-title { color: #4A3B14; }
-	.ov-sec.overdue .ov-sec-count { color: #7A6838; }
+	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; background: #EADFC4; color: #7A6838; border-bottom: 0; }
+	.ov-sec.overdue .tasks.ov thead th { background: #8F1D1D; color: #F7C1C1; }
+	.ov-sec.overdue .ov-sec-title { color: #fff; }
+	.ov-sec.overdue .ov-sec-count { color: #F7C1C1; }
 	.tasks.ov tbody td { padding-top: 0; padding-bottom: 0; height: 40px; }
 	.oc-board { width: 184px; } .oc-status { width: 160px; } .oc-prio { width: 160px; } .oc-due { width: 150px; }
 	.board-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ECECEF; background: #fff; border-radius: 7px; padding: 5px 9px; font-size: 12.5px; font-weight: 600; color: #52525B; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
