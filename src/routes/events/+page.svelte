@@ -144,15 +144,17 @@
 					<col class="c-type" />
 					<col class="c-status" />
 					<col class="c-part" />
+					{#if data.canTasks}<col class="c-tasks" />{/if}
 					<col class="c-skus" />
 				</colgroup>
 				<thead>
-					<tr><th>Date</th><th>Event</th><th>Venue</th><th>Type</th><th>Status</th><th class="num">Participants</th><th class="num">SKUs</th></tr>
+					<tr><th>Date</th><th>Event</th><th>Venue</th><th>Type</th><th>Status</th><th class="num">Participants</th>{#if data.canTasks}<th class="num" title="Open / total">Tasks</th>{/if}<th class="num">SKUs</th></tr>
 				</thead>
 				<tbody>
 					{#each filtered as e (e.id)}
 						{@const when = fmtWhen(e)}
 						{@const title = e.title || 'Untitled event'}
+						{@const tc = data.taskCounts?.[e.id]}
 						<tr class="clickable" onclick={() => goto(`/events/${e.id}`)}>
 							<td class="date-cell" title={when}>{when}</td>
 							<td class="strong" title={title}>{title}</td>
@@ -160,6 +162,11 @@
 							<td title={e.type_name ?? ''}>{e.type_name ?? '—'}</td>
 							<td><span class="status {e.status}">{e.status}</span></td>
 							<td class="num">{e.participants_actual ?? e.participants_expected ?? '—'}</td>
+							{#if data.canTasks}
+								<td class="num">
+									{#if tc}<span class="tasks-cell" class:overdue={tc.overdue > 0} title={tc.overdue > 0 ? `${tc.overdue} overdue` : `${tc.open} open of ${tc.total}`}>{tc.open} / {tc.total}</span>{:else}<span class="dash">—</span>{/if}
+								</td>
+							{/if}
 							<td class="num">{e.sku_count}</td>
 						</tr>
 					{/each}
@@ -265,6 +272,11 @@
 	.c-status { width: 104px; }
 	.c-part { width: 118px; }
 	.c-skus { width: 64px; }
+	.c-tasks { width: 92px; }
+	.tasks-cell { display: inline-flex; align-items: center; gap: 6px; }
+	.tasks-cell.overdue { color: #dc2626; font-weight: 700; }
+	.tasks-cell.overdue::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #dc2626; }
+	.dash { color: #A1A1AA; }
 	.tbl td, .tbl th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.tbl th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #A1A1AA; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #FAFAFA; }
 	.tbl td { padding: 12px 14px; border-bottom: 1px solid var(--border); color: #18181B; }

@@ -482,7 +482,7 @@
 	}
 
 	// ── Collapsible sections (remembered per browser) ───────────────────────────
-	const SECTIONS = ['products', 'signup', 'tender', 'people', 'tombola', 'marketing', 'media', 'log'];
+	const SECTIONS = [...(data.canTasks ? ['tasks'] : []), 'products', 'signup', 'tender', 'people', 'tombola', 'marketing', 'media', 'log'];
 	const LS_KEY = 'events.detail.collapsed';
 	let collapsed = $state(/** @type {Record<string, boolean>} */ ({ log: true }));
 	$effect(() => {
@@ -496,7 +496,71 @@
 		collapsed = Object.fromEntries(SECTIONS.map((k) => [k, close]));
 		persist();
 	}
+	// ── Tasks linked to this event (the Tasks tool) ─────────────────────────────
+	const TASK_STATUS = [
+		{ v: 'not_started',      label: 'Not started', color: '#C4C7D0', fg: '#2B2B35' },
+		{ v: 'working',          label: 'Working',     color: '#FDAB3D', fg: '#fff' },
+		{ v: 'stuck',            label: 'Stuck',       color: '#E2445C', fg: '#fff' },
+		{ v: 'waiting_approval', label: 'Approval',    color: '#A25DDC', fg: '#fff' },
+		{ v: 'done',             label: 'Done',        color: '#00C875', fg: '#fff' },
+	];
+	const TASK_PRIORITY = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['critical', 'Critical']];
+	const statusOf = (v) => TASK_STATUS.find((o) => o.v === v) ?? TASK_STATUS[0];
+	const pad2 = (n) => String(n).padStart(2, '0');
+	const nowD = new Date();
+	const todayStr = `${nowD.getFullYear()}-${pad2(nowD.getMonth() + 1)}-${pad2(nowD.getDate())}`;
+	const taskOverdue = (t) => t.status !== 'done' && !!t.due_date && t.due_date < todayStr;
+	const taskUserName = (email) => data.taskUsers.find((u) => u.email === email)?.name ?? (email ?? '');
+	function fmtDue(d) {
+		const a = dparts(d);
+		return a ? `${a.d} ${MON[a.m]}${a.y !== nowD.getFullYear() ? ` ${a.y}` : ''}` : '';
+	}
+
+	let evTasks = $state([...data.tasks]);
+	$effect(() => { evTasks = [...data.tasks]; });
+	const tasksOpen = $derived(evTasks.filter((t) => t.status !== 'done').length);
+	const tasksOverdue = $derived(evTasks.filter(taskOverdue).length);
+
+	async function setTaskStatus(task, status) {
+		const prev = task.status;
+		task.status = status;
+		const res = await fetch(`/api/tasks/${task.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+		if (!res.ok) { task.status = prev; alert('Could not update the task.'); }
+	}
+
+	const LS_TASK_BOARD = 'events.tasks.board';
+	let taskNew = $state(/** @type {any} */ (null));
+	let taskSaving = $state(false);
+	function openTaskNew() {
+		let board = '';
+		try { board = localStorage.getItem(LS_TASK_BOARD) ?? ''; } catch {}
+		if (!data.taskBoards.some((b) => b.id === board)) {
+			board = (data.taskBoards.find((b) => /event/i.test(b.name)) ?? data.taskBoards[0])?.id ?? '';
+		}
+		taskNew = { name: '', board_id: board, assignee_email: data.user?.email ?? '', due_date: '', priority: 'medium' };
+	}
+	function closeTaskNew() { if (!taskSaving) taskNew = null; }
+	async function createTask() {
+		if (taskSaving || !taskNew?.name.trim() || !taskNew.board_id) return;
+		taskSaving = true;
+		try {
+			const res = await fetch('/api/tasks', {
+				method: 'POST', headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					board_id: taskNew.board_id, name: taskNew.name.trim(),
+					fields: { assignee_email: taskNew.assignee_email || null, due_date: taskNew.due_date || null, priority: taskNew.priority },
+					associations: [{ kind: 'event', ref_id: data.event.id, ref_label: data.event.title || 'Untitled event' }],
+				})
+			});
+			if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message ?? 'Could not create the task');
+			try { localStorage.setItem(LS_TASK_BOARD, taskNew.board_id); } catch {}
+			taskNew = null;
+			if (collapsed.tasks) toggleSec('tasks');
+			await invalidateAll();
+		} catch (e) { alert(e instanceof Error ? e.message : String(e)); } finally { taskSaving = false; }
+	}
 </script>
+
 
 <svelte:head><title>{form.title || 'Event'} — Product Portal</title></svelte:head>
 
@@ -600,6 +664,45 @@
 
 			<!-- Right: collapsible sections -->
 			<div class="right">
+				{#if data.canTasks}
+					{#snippet tasksSum()}
+						{#if evTasks.length === 0}<span class="sum-empty">None yet</span>
+						{:else}
+							<span class="sum-txt"><b>{tasksOpen}</b> open of {evTasks.length}</span>
+							{#if tasksOverdue}<span class="pill-sm overdue">{tasksOverdue} overdue</span>{/if}
+						{/if}
+					{/snippet}
+					{#snippet tasksActions()}
+						<button class="btn sm" onclick={openTaskNew} disabled={data.taskBoards.length === 0} title={data.taskBoards.length === 0 ? 'Create a board in Tasks first' : null}>+ Task</button>
+					{/snippet}
+					{#snippet tasksBody()}
+						{#if evTasks.length === 0}
+							<p class="empty">No tasks for this event yet.</p>
+						{:else}
+							<table class="people-table task-table">
+								<thead><tr><th>Task</th><th>Status</th><th>Assignee</th><th>Due</th><th>Board</th></tr></thead>
+								<tbody>
+									{#each evTasks as t (t.id)}
+										{@const st = statusOf(t.status)}
+										<tr class:t-done={t.status === 'done'}>
+											<td><a class="t-name" href="/tasks?v={t.board_id}&task={t.id}" title="Open in Tasks">{t.name || 'Untitled task'}</a></td>
+											<td>
+												<select class="t-status" style="background-color:{st.color};color:{st.fg};" value={t.status} onchange={(e) => setTaskStatus(t, e.currentTarget.value)} aria-label="Status">
+													{#each TASK_STATUS as o}<option value={o.v}>{o.label}</option>{/each}
+												</select>
+											</td>
+											<td>{#if t.assignee_email}{taskUserName(t.assignee_email)}{:else}<span class="muted">—</span>{/if}</td>
+											<td>{#if t.due_date}<span class="t-due" class:overdue={taskOverdue(t)}>{fmtDue(t.due_date)}</span>{:else}<span class="muted">—</span>{/if}</td>
+											<td><span class="muted">{t.board_name}</span></td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						{/if}
+					{/snippet}
+					{@render section('tasks', 'Tasks', evTasks.length ? `${tasksOpen}/${evTasks.length}` : null, null, tasksSum, tasksActions, tasksBody)}
+				{/if}
+
 				{#snippet productsSum()}
 					{#if data.products.length === 0}<span class="sum-empty">None yet</span>
 					{:else}
@@ -886,6 +989,42 @@
 		</div>
 	</main>
 </div>
+
+{#if taskNew}
+	<div class="modal-overlay" onclick={closeTaskNew} role="presentation">
+		<form class="modal" onclick={(e) => e.stopPropagation()} onsubmit={(e) => { e.preventDefault(); createTask(); }} role="dialog" aria-modal="true" aria-label="New task">
+			<button type="button" class="modal-x" onclick={closeTaskNew} aria-label="Close">✕</button>
+			<h3 class="modal-title">New task</h3>
+			<div class="form-grid">
+				<label class="fld span2"><span>Task</span>
+					<!-- svelte-ignore a11y_autofocus -->
+					<input bind:value={taskNew.name} autofocus />
+				</label>
+				<label class="fld"><span>Board</span>
+					<select bind:value={taskNew.board_id}>
+						{#each data.taskBoards as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+					</select>
+				</label>
+				<label class="fld"><span>Assignee</span>
+					<select bind:value={taskNew.assignee_email}>
+						<option value="">Unassigned</option>
+						{#each data.taskUsers as u (u.email)}<option value={u.email}>{u.name}</option>{/each}
+					</select>
+				</label>
+				<label class="fld"><span>Due date</span><input type="date" bind:value={taskNew.due_date} /></label>
+				<label class="fld"><span>Priority</span>
+					<select bind:value={taskNew.priority}>
+						{#each TASK_PRIORITY as [v, label]}<option value={v}>{label}</option>{/each}
+					</select>
+				</label>
+			</div>
+			<div class="modal-foot">
+				<button type="button" class="btn" onclick={closeTaskNew} disabled={taskSaving}>Cancel</button>
+				<button type="submit" class="btn primary" disabled={taskSaving || !taskNew.name.trim() || !taskNew.board_id}>{taskSaving ? 'Creating…' : 'Create task'}</button>
+			</div>
+		</form>
+	</div>
+{/if}
 
 {#snippet section(key, title, count, info, summary, actions, body)}
 	{@const open = !collapsed[key]}
@@ -1494,4 +1633,15 @@
 	.tm-foot { align-items: center; }
 	.tm-foot .muted { margin-right: auto; }
 	@media (max-width: 700px) { .op-row { grid-template-columns: 1fr auto 28px; } .op-fill { grid-column: 1 / -1; } }
+	/* Tasks section */
+	.pill-sm.overdue { background: #FEE2E2; color: #dc2626; }
+	.task-table td { white-space: nowrap; }
+	.task-table td:first-child { white-space: normal; width: 99%; }
+	.t-name { color: #18181B; font-weight: 600; text-decoration: none; }
+	.t-name:hover { text-decoration: underline; }
+	.t-done .t-name { color: #A1A1AA; text-decoration: line-through; }
+	select.t-status { width: 116px; border: 0; border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 700; text-align: center; text-align-last: center; background-image: none; cursor: pointer; }
+	.t-due { font-weight: 600; color: #3F3F46; }
+	.t-due.overdue { color: #dc2626; }
+	.t-due.overdue::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #dc2626; margin-right: 6px; }
 </style>

@@ -15,6 +15,17 @@
 	function measureTop() { if (workspaceEl) paneTop = Math.max(16, Math.round(workspaceEl.getBoundingClientRect().top)); }
 	onMount(() => {
 		measureTop();
+		// ?task=<id> (links from other tools, e.g. an event's Tasks section) opens
+		// that task on its board; the parameter is then dropped from the URL.
+		const linked = data.initialTask ? tasks.find((t) => t.id === data.initialTask) : null;
+		if (linked) {
+			if (boards.some((b) => b.id === linked.board_id)) panel = linked.board_id;
+			openTask(linked);
+			const u = new URL(window.location.href);
+			u.searchParams.delete('task');
+			u.searchParams.set('v', panel);
+			replaceState(u, {});
+		}
 		const closeMenu = () => { if (openMenu) openMenu = null; };
 		window.addEventListener('resize', measureTop);
 		window.addEventListener('resize', closeMenu);

@@ -4,6 +4,8 @@ import { listGurus, listEventGurus, listOpenings } from '$lib/server/gurus.js';
 import { tenderLang } from '$lib/guruTender.js';
 import { getProductBySku } from '$lib/server/mcpProducts.js';
 import { listSignups, signupLink, hostedSignupUrl, purgeOldSignupsSometimes } from '$lib/server/eventSignups.js';
+import { listTasksForEvent, listBoards } from '$lib/server/tasks.js';
+import { listAllowedUsers } from '$lib/db.js';
 import { getTombolaForEvent, listEntriesAdmin, listShoutoutsAdmin } from '$lib/server/tombola.js';
 
 export async function load({ params, parent, platform, url }) {
@@ -38,9 +40,23 @@ export async function load({ params, parent, platform, url }) {
 	await purgeOldSignupsSometimes(db);
 	const signups = await listSignups(db, event.id).catch(() => []);
 
+	// Tasks linked to this event — only for users who can open Tasks.
+	const canTasks = !!user?.permissions?.tasks;
+	const [tasks, taskBoards, taskUsers] = canTasks
+		? await Promise.all([
+			listTasksForEvent(db, event.id).catch(() => []),
+			listBoards(db).catch(() => []),
+			listAllowedUsers(db).catch(() => []),
+		])
+		: [[], [], []];
+
 	return {
 		user,
 		event,
+		canTasks,
+		tasks,
+		taskBoards: taskBoards.map((b) => ({ id: b.id, name: b.name })),
+		taskUsers: (taskUsers ?? []).map((u) => ({ email: u.email, name: u.first_name || u.name || u.email })),
 		venues,
 		types,
 		products: products.filter(Boolean),
