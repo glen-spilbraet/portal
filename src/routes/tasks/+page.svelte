@@ -303,6 +303,47 @@
 		tasks = tasks.filter((t) => t.id !== task.id);
 	}
 
+	// ── Table view: group by (remembered per board, in this browser) ───────────────
+	const GROUP_OPTS = [
+		['none', 'No grouping'], ['status', 'Status'], ['priority', 'Priority'], ['assignee', 'Assigned to'],
+		['event', 'Event'], ['customer', 'Customer'], ['product', 'Product'],
+	];
+	const LS_GROUP = 'tasks.groupBy';
+	let groupPrefs = $state(/** @type {Record<string, string>} */ ({}));
+	onMount(() => {
+		try { const v = JSON.parse(localStorage.getItem(LS_GROUP) ?? 'null'); if (v && typeof v === 'object') groupPrefs = v; } catch {}
+	});
+	const groupBy = $derived(GROUP_OPTS.some(([k]) => k === groupPrefs[selectedBoard?.id]) ? groupPrefs[selectedBoard?.id] : 'none');
+	function setGroupBy(v) {
+		if (!selectedBoard) return;
+		groupPrefs = { ...groupPrefs, [selectedBoard.id]: v };
+		try { localStorage.setItem(LS_GROUP, JSON.stringify(groupPrefs)); } catch {}
+	}
+	// Groups for the table: [{ key, label, color?, email?, unassigned?, tasks }]. Empty groups are left out.
+	const tableGroups = $derived.by(() => {
+		const g = groupBy;
+		if (g === 'none') return null;
+		if (g === 'status' || g === 'priority') {
+			const opts = g === 'status' ? STATUS_OPTS : [...PRIORITY_OPTS].reverse(); // most urgent first
+			return opts.map((o) => ({ key: o.v, label: o.label, color: o.color, tasks: boardTasks.filter((t) => (t[g] ?? opts[0].v) === o.v) }))
+				.filter((x) => x.tasks.length);
+		}
+		const map = new Map();
+		const put = (key, label, extra, t) => { if (!map.has(key)) map.set(key, { key, label, ...extra, tasks: [] }); map.get(key).tasks.push(t); };
+		for (const t of boardTasks) {
+			if (g === 'assignee') {
+				if (t.assignee_email) put(t.assignee_email, userName(t.assignee_email), { email: t.assignee_email }, t);
+				else put('__none', 'Unassigned', { none: true, unassigned: true }, t);
+			} else {
+				// A task linked to several events/customers/products is listed under each.
+				const links = (t.associations ?? []).filter((a) => a.kind === g);
+				if (!links.length) put('__none', `No ${g}`, { none: true }, t);
+				for (const a of links) put(String(a.ref_id), a.ref_label || String(a.ref_id), { color: KIND_META[g].color }, t);
+			}
+		}
+		return [...map.values()].sort((a, b) => (a.none ? 1 : 0) - (b.none ? 1 : 0) || a.label.localeCompare(b.label));
+	});
+
 	// ── Views (table / board / calendar) ──────────────────────────────────────────
 	const view = $derived(selectedBoard?.view_type ?? 'table');
 	function setView(v) {
@@ -493,6 +534,32 @@
 	<UserAvatar photo={userPhoto(email)} name={userName(email)} {size} empty={!email} />
 {/snippet}
 
+<!-- One row of the board table -->
+{#snippet trow(task)}
+		<tr class="trow" class:sel={paneTaskId === task.id}>
+			<td class="c-name">
+				<button class="task-open" onclick={() => openTask(task)}>
+					{task.name || 'Untitled task'}
+				</button>
+			</td>
+			<td class="c-status">{@render pill(task, 'status', STATUS_OPTS)}</td>
+			<td class="c-prio">{@render pill(task, 'priority', PRIORITY_OPTS)}</td>
+			<td class="c-due">
+				<button class="due-btn" class:empty={!task.due_date} onclick={openDate}>{task.due_date ? fmtDay(task.due_date) : '—'}</button>
+				<input type="date" class="due-hidden" value={task.due_date ?? ''} onchange={(e) => patchTask(task, { due_date: e.currentTarget.value || null })} />
+			</td>
+			<td class="c-assignee">
+				<div class="assign">
+					{@render who(task.assignee_email)}
+					<select class="assignee" value={task.assignee_email ?? ''} onchange={(e) => patchTask(task, { assignee_email: e.currentTarget.value || null })}>
+						<option value="">—</option>
+						{#each users as u}<option value={u.email}>{u.name}</option>{/each}
+					</select>
+				</div>
+			</td>
+		</tr>
+{/snippet}
+
 {#snippet otable(groups)}
 	{#if groups.length === 0}
 		<div class="empty-tasks">Nothing here yet.</div>
@@ -606,6 +673,14 @@
 								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Calendar
 							</button>
 						</div>
+						{#if view === 'table'}
+							<label class="groupsel ctl-box" class:on={groupBy !== 'none'}>
+								<span>Group by</span>
+								<select value={groupBy} onchange={(e) => setGroupBy(e.currentTarget.value)}>
+									{#each GROUP_OPTS as [v, label]}<option value={v}>{v === 'none' ? 'None' : label}</option>{/each}
+								</select>
+							</label>
+						{/if}
 						{@render headerActions()}
 					</div>
 				</header>
@@ -623,30 +698,22 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each boardTasks as task (task.id)}
-								<tr class="trow" class:sel={paneTaskId === task.id}>
-									<td class="c-name">
-										<button class="task-open" onclick={() => openTask(task)}>
-											{task.name || 'Untitled task'}
-										</button>
-									</td>
-									<td class="c-status">{@render pill(task, 'status', STATUS_OPTS)}</td>
-									<td class="c-prio">{@render pill(task, 'priority', PRIORITY_OPTS)}</td>
-									<td class="c-due">
-										<button class="due-btn" class:empty={!task.due_date} onclick={openDate}>{task.due_date ? fmtDay(task.due_date) : '—'}</button>
-										<input type="date" class="due-hidden" value={task.due_date ?? ''} onchange={(e) => patchTask(task, { due_date: e.currentTarget.value || null })} />
-									</td>
-									<td class="c-assignee">
-										<div class="assign">
-											{@render who(task.assignee_email)}
-											<select class="assignee" value={task.assignee_email ?? ''} onchange={(e) => patchTask(task, { assignee_email: e.currentTarget.value || null })}>
-												<option value="">—</option>
-												{#each users as u}<option value={u.email}>{u.name}</option>{/each}
-											</select>
-										</div>
-									</td>
-								</tr>
-							{/each}
+							{#if tableGroups}
+								{#each tableGroups as g (g.key)}
+									<tr class="grp-row">
+										<td colspan="5">
+											<div class="grp-head">
+												{#if g.email || g.unassigned}{@render who(g.email ?? null, 22)}
+												{:else if g.color}<span class="grp-dot" style="background:{g.color};"></span>{/if}
+												<span class="grp-title">{g.label}</span><span class="grp-count">{g.tasks.length}</span>
+											</div>
+										</td>
+									</tr>
+									{#each g.tasks as task (g.key + ':' + task.id)}{@render trow(task)}{/each}
+								{/each}
+							{:else}
+								{#each boardTasks as task (task.id)}{@render trow(task)}{/each}
+							{/if}
 							{#if boardTasks.length === 0}
 								<tr><td colspan="5"><div class="empty-tasks">No tasks yet. <button class="linkish" onclick={() => openCreate()}>Add the first one.</button></div></td></tr>
 							{/if}
@@ -970,6 +1037,16 @@
 
 	.head-group { display: flex; align-items: center; gap: 10px; }
 	.board-ico { color: var(--accent); display: flex; align-items: center; flex-shrink: 0; }
+
+	/* Group-by picker + group header rows in the table */
+	.groupsel { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: #fff; border-radius: 9px; padding: 0 4px 0 12px; font-size: 13px; font-weight: 600; color: #52525B; white-space: nowrap; }
+	.groupsel select { border: 0; background: none; font: inherit; font-weight: 700; color: #18181B; padding: 8px 4px; cursor: pointer; outline: none; }
+	.groupsel.on { border-color: var(--accent); }
+	.grp-row td { padding: 11px 16px 9px; background: #FBFAF7; border-bottom: 1px solid #F0ECE2; }
+	.grp-head { display: flex; align-items: center; gap: 8px; }
+	.grp-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+	.grp-title { font-size: 13px; font-weight: 800; color: #18181B; }
+	.grp-count { font-size: 12px; color: #A1A1AA; font-weight: 700; }
 
 	.viewseg { display: inline-flex; background: #EFEDE8; border-radius: 9px; padding: 3px; }
 	.viewseg button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; border-radius: 7px; padding: 7px 12px; font-size: 13px; font-weight: 600; color: #52525B; cursor: pointer; }
