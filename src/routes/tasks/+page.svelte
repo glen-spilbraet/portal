@@ -86,11 +86,11 @@
 		if (d <= endThisWeek) return 'this_week';
 		return 'm-' + due.slice(0, 7); // later: one group per month
 	}
-	const DUE_LABEL = { overdue: 'Overdue', today: 'Due Today', this_week: 'Due This Week', none: 'No due date' };
+	const DUE_LABEL = { overdue: 'Overdue', today: 'Due Today', this_week: 'Due Later This Week', none: 'No due date' };
 	const monthLabel = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 	const byDue = (a, b) => (a.due_date ?? '9999-12-31').localeCompare(b.due_date ?? '9999-12-31');
 
-	// Shown in "Due Today" / "Due This Week" when they are empty — one picked at random per visit.
+	// Shown in "Due Today" when it is empty — one picked at random per visit.
 	const FUN_EMPTY = {
 		today: [
 			'🎲 Nothing due today. Go play a board game!',
@@ -103,27 +103,15 @@
 			'🎯 Zero tasks today. Time to finally read that rulebook.',
 			'🐑 Nothing today. Trade some sheep for wood instead.',
 			'🕯️ A quiet day. Light a candle and set up the board.'
-		],
-		this_week: [
-			'🎉 Nothing else this week. Game night is on!',
-			'🌿 The rest of the week is wide open. Time for a round of Skyjo.',
-			'🧸 A cosy, task-free week. Unbox something new!',
-			'🧪 No tasks this week. Brew something in Quacks — just don\'t let the pot explode.',
-			'🍵 Calm week ahead. Tea, snacks and a long campaign?',
-			'🎲 The week is clear. The dice are waiting.',
-			'🦉 Nothing more this week. Wise move: play more games.',
-			'🏝️ Free week! Settle a new island in Catan.',
-			'✨ Nothing on the list this week. Sort your game shelf — or just admire it.',
-			'🐉 A week without tasks. The dragon can wait, but why should it?'
 		]
 	};
 	let funPick = $state(/** @type {Record<string, string> | null} */ (null));
 	onMount(() => {
 		const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-		funPick = { today: pick(FUN_EMPTY.today), this_week: pick(FUN_EMPTY.this_week) };
+		funPick = { today: pick(FUN_EMPTY.today) };
 	});
 
-	// Overdue (if any) → Due Today + Due This Week (always shown) → one group per later month → No due date.
+	// Overdue → Due Today (also when empty, unless something is overdue) → Due Later This Week → one group per later month → No due date.
 	function groupByDue(list) {
 		const buckets = {};
 		for (const t of list) (buckets[dueBucket(t.due_date)] ??= []).push(t);
@@ -131,8 +119,8 @@
 		const months = Object.keys(buckets).filter((k) => k.startsWith('m-')).sort();
 		return [
 			...(buckets.overdue ? [grp('overdue', DUE_LABEL.overdue)] : []),
-			{ ...grp('today', DUE_LABEL.today), fun: true },
-			{ ...grp('this_week', DUE_LABEL.this_week), fun: true },
+			...(buckets.today || !buckets.overdue ? [grp('today', DUE_LABEL.today)] : []),
+			...(buckets.this_week ? [grp('this_week', DUE_LABEL.this_week)] : []),
 			...months.map((k) => grp(k, monthLabel(k.slice(2)))),
 			...(buckets.none ? [grp('none', DUE_LABEL.none)] : [])
 		];
@@ -1193,9 +1181,9 @@
 
 	/* ── Overview views (My tasks / Created by me) ─────────── */
 	.ov-sec { margin-bottom: 22px; }
-	.ov-sec-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 8px; }
+	.ov-sec-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; margin-bottom: 8px; background: #E4E4E7; border-radius: 8px; }
 	.ov-sec-title { font-size: 13px; font-weight: 800; color: #18181B; }
-	.ov-sec-count { font-size: 12px; color: #A1A1AA; font-weight: 700; }
+	.ov-sec-count { font-size: 12px; color: #71717A; font-weight: 700; }
 	.ov-fun { min-height: 44px; display: flex; align-items: center; padding: 10px 16px; border: 1px dashed var(--border); border-radius: 10px; background: #FDFBF6; font-size: 13.5px; font-weight: 600; color: #71717A; }
 	.tasks.ov { table-layout: fixed; }
 	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; }
