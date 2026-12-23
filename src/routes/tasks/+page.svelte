@@ -608,7 +608,8 @@
 				{#if g.tasks.length === 0}
 					<div class="ov-empty">
 						<div class="ov-band"><span class="ov-h"><span class="ov-sec-title">{g.label}</span></span></div>
-						<div class="ov-fun">{funPick?.[g.key] ?? ''}</div>
+						{@const fun = funPick?.[g.key] ?? ''}
+						<div class="ov-fun"><span class="ov-fun-emoji">{fun.slice(0, fun.indexOf(' '))}</span><span>{fun.slice(fun.indexOf(' ') + 1)}</span></div>
 					</div>
 				{:else}
 				<table class="tasks ov">
@@ -1189,7 +1190,8 @@
 	.ov-band { height: 40px; display: flex; align-items: center; padding: 0 16px; background: #52525B; }
 	.ov-sec-title { font-size: 13px; font-weight: 800; color: #fff; }
 	.ov-sec-count { font-size: 12px; color: #D4D4D8; font-weight: 700; }
-	.ov-fun { min-height: 44px; display: flex; align-items: center; padding: 10px 16px; font-size: 13.5px; font-weight: 600; color: #71717A; }
+	.ov-fun { min-height: 124px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 20px 32px; text-align: center; font-size: 16px; font-weight: 600; color: #52525B; }
+	.ov-fun-emoji { font-size: 36px; line-height: 1.2; }
 	.tasks.ov { table-layout: fixed; }
 	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; background: #52525B; color: #D4D4D8; border-bottom: 0; }
 	.tasks.ov tbody td { padding-top: 0; padding-bottom: 0; height: 40px; }
