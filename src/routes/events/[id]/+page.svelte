@@ -668,7 +668,7 @@
 					{#snippet tasksSum()}
 						{#if evTasks.length === 0}<span class="sum-empty">None yet</span>
 						{:else}
-							<span class="sum-txt"><b>{tasksOpen}</b> open of {evTasks.length}</span>
+							<span class="sum-txt"><b>{evTasks.length - tasksOpen}</b> of {evTasks.length} done</span>
 							{#if tasksOverdue}<span class="pill-sm overdue">{tasksOverdue} overdue</span>{/if}
 						{/if}
 					{/snippet}
@@ -700,7 +700,7 @@
 							</table>
 						{/if}
 					{/snippet}
-					{@render section('tasks', 'Tasks', evTasks.length ? `${tasksOpen}/${evTasks.length}` : null, null, tasksSum, tasksActions, tasksBody)}
+					{@render section('tasks', 'Tasks', evTasks.length ? `${evTasks.length - tasksOpen}/${evTasks.length}` : null, null, tasksSum, tasksActions, tasksBody)}
 				{/if}
 
 				{#snippet productsSum()}
