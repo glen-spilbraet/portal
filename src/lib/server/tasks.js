@@ -56,13 +56,10 @@ export async function listTasks(db) {
 	return (tasks.results ?? []).map((t) => ({ ...t, associations: byTask[t.id] ?? [] }));
 }
 
-export async function createTask(db, { board_id, name, createdBy, fields = {}, associations = [] }) {
-	const id  = uid();
-	const pos = await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM tasks WHERE board_id = ?').bind(board_id).first();
-	// Optional fields + links go in with the task, so a task made from another
-	// tool (an event's Tasks section) is never left half-created.
+// Insert statements for one task with its optional fields and links.
+function taskInsertStmts(db, { id, board_id, name, position, createdBy, fields = {}, associations = [] }) {
 	const cols = ['id', 'board_id', 'name', 'position', 'created_by'];
-	const vals = [id, board_id, name ?? '', pos?.p ?? 0, createdBy ?? null];
+	const vals = [id, board_id, name ?? '', position, createdBy ?? null];
 	for (const k of ['description', 'status', 'priority', 'due_date', 'assignee_email']) {
 		const v = fields?.[k];
 		if (v == null || v === '') continue;
@@ -80,8 +77,38 @@ export async function createTask(db, { board_id, name, createdBy, fields = {}, a
 				.bind(uid(), id, a.kind, String(a.ref_id), a.ref_label ?? null)
 		);
 	}
-	await db.batch(stmts);
+	return stmts;
+}
+
+async function nextPosition(db, board_id) {
+	const pos = await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM tasks WHERE board_id = ?').bind(board_id).first();
+	return pos?.p ?? 0;
+}
+
+// Optional fields + links go in with the task, so a task made from another
+// tool (an event's Tasks section) is never left half-created.
+export async function createTask(db, { board_id, name, createdBy, fields = {}, associations = [] }) {
+	const id = uid();
+	const position = await nextPosition(db, board_id);
+	await db.batch(taskInsertStmts(db, { id, board_id, name, position, createdBy, fields, associations }));
 	return id;
+}
+
+/**
+ * Several tasks on one board in one go (a task template): all or nothing.
+ * `items` = [{ name, due_date, assignee_email, priority, … }]; every task gets
+ * the same `associations`.
+ */
+export async function createTasks(db, { board_id, items, createdBy, associations = [] }) {
+	const start = await nextPosition(db, board_id);
+	const ids = [], stmts = [];
+	(items ?? []).forEach((it, i) => {
+		const id = uid();
+		ids.push(id);
+		stmts.push(...taskInsertStmts(db, { id, board_id, name: String(it?.name ?? '').trim(), position: start + i, createdBy, fields: it, associations }));
+	});
+	if (stmts.length) await db.batch(stmts);
+	return ids;
 }
 
 export async function updateTask(db, id, patch) {

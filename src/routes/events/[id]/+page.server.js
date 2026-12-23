@@ -5,6 +5,7 @@ import { tenderLang } from '$lib/guruTender.js';
 import { getProductBySku } from '$lib/server/mcpProducts.js';
 import { listSignups, signupLink, hostedSignupUrl, purgeOldSignupsSometimes } from '$lib/server/eventSignups.js';
 import { listTasksForEvent, listBoards } from '$lib/server/tasks.js';
+import { listTemplates } from '$lib/server/taskTemplates.js';
 import { listAllowedUsers } from '$lib/db.js';
 import { getTombolaForEvent, listEntriesAdmin, listShoutoutsAdmin } from '$lib/server/tombola.js';
 
@@ -42,19 +43,21 @@ export async function load({ params, parent, platform, url }) {
 
 	// Tasks linked to this event — only for users who can open Tasks.
 	const canTasks = !!user?.permissions?.tasks;
-	const [tasks, taskBoards, taskUsers] = canTasks
+	const [tasks, taskBoards, taskUsers, taskTemplates] = canTasks
 		? await Promise.all([
 			listTasksForEvent(db, event.id).catch(() => []),
 			listBoards(db).catch(() => []),
 			listAllowedUsers(db).catch(() => []),
+			listTemplates(db).catch(() => []), // tables may be missing before migration 0148
 		])
-		: [[], [], []];
+		: [[], [], [], []];
 
 	return {
 		user,
 		event,
 		canTasks,
 		tasks,
+		taskTemplates: taskTemplates.filter((t) => t.items.length > 0),
 		taskBoards: taskBoards.map((b) => ({ id: b.id, name: b.name })),
 		taskUsers: (taskUsers ?? []).map((u) => ({ email: u.email, name: u.first_name || u.name || u.email })),
 		venues,

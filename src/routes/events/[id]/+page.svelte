@@ -1,6 +1,7 @@
 <script>
 	import AppNav from '$lib/components/AppNav.svelte';
 	import TombolaCard from '$lib/components/events/TombolaCard.svelte';
+	import UseTemplateModal from '$lib/components/tasks/UseTemplateModal.svelte';
 	import { invalidateAll, goto } from '$app/navigation';
 	import { TENDER_LANG_NAME } from '$lib/guruTender.js';
 
@@ -528,6 +529,14 @@
 		if (!res.ok) { task.status = prev; alert('Could not update the task.'); }
 	}
 
+	// Several tasks at once from a task template, linked to this event.
+	let taskTplOpen = $state(false);
+	async function templateCreated() {
+		taskTplOpen = false;
+		if (collapsed.tasks) toggleSec('tasks');
+		await invalidateAll();
+	}
+
 	const LS_TASK_BOARD = 'events.tasks.board';
 	let taskNew = $state(/** @type {any} */ (null));
 	let taskSaving = $state(false);
@@ -673,6 +682,7 @@
 						{/if}
 					{/snippet}
 					{#snippet tasksActions()}
+						{#if data.taskTemplates.length && data.taskBoards.length}<button class="btn sm" onclick={() => (taskTplOpen = true)}>From template</button>{/if}
 						<button class="btn sm" onclick={openTaskNew} disabled={data.taskBoards.length === 0} title={data.taskBoards.length === 0 ? 'Create a board in Tasks first' : null}>+ Task</button>
 					{/snippet}
 					{#snippet tasksBody()}
@@ -989,6 +999,18 @@
 		</div>
 	</main>
 </div>
+
+{#if taskTplOpen}
+	<UseTemplateModal
+		templates={data.taskTemplates}
+		boards={data.taskBoards}
+		users={data.taskUsers}
+		prefill={{ key: data.event.title ?? '', date: data.event.event_date ?? '' }}
+		associations={[{ kind: 'event', ref_id: data.event.id, ref_label: data.event.title || 'Untitled event' }]}
+		onclose={() => (taskTplOpen = false)}
+		oncreated={templateCreated}
+	/>
+{/if}
 
 {#if taskNew}
 	<div class="modal-overlay" onclick={closeTaskNew} role="presentation">
