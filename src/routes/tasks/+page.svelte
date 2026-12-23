@@ -97,7 +97,7 @@
 			'☕ All clear today. Put the kettle on and shuffle a deck.',
 			'🧩 No tasks today — a perfect day for a puzzle.',
 			'🛋️ Nothing to do today. Sofa, blanket, co-op game?',
-			'🃏 Today is task-free. Deal yourself a good hand.',
+			'🃏 Today is task-free. Flip a Skyjo card and hope for a -2.',
 			'🏆 Nothing due today. You already won this round!',
 			'🍪 Empty list today. Cookies and a quick filler game?',
 			'🎯 Zero tasks today. Time to finally read that rulebook.',
@@ -106,13 +106,13 @@
 		],
 		this_week: [
 			'🎉 Nothing else this week. Game night is on!',
-			'🌿 The rest of the week is wide open. Roll for initiative.',
+			'🌿 The rest of the week is wide open. Time for a round of Skyjo.',
 			'🧸 A cosy, task-free week. Unbox something new!',
-			'🚂 No tasks this week — plenty of time to build that train route.',
+			'🧪 No tasks this week. Brew something in Quacks — just don\'t let the pot explode.',
 			'🍵 Calm week ahead. Tea, snacks and a long campaign?',
 			'🎲 The week is clear. The dice are waiting.',
 			'🦉 Nothing more this week. Wise move: play more games.',
-			'🏝️ Free week! Go and discover a new island, tile by tile.',
+			'🏝️ Free week! Settle a new island in Catan.',
 			'✨ Nothing on the list this week. Sort your game shelf — or just admire it.',
 			'🐉 A week without tasks. The dragon can wait, but why should it?'
 		]
