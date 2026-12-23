@@ -606,9 +606,9 @@
 		{#each groups as g (g.key)}
 			<section class="ov-sec">
 				{#if g.tasks.length === 0}
+					{@const fun = funPick?.[g.key] ?? ''}
 					<div class="ov-empty">
 						<div class="ov-band"><span class="ov-h"><span class="ov-sec-title">{g.label}</span></span></div>
-						{@const fun = funPick?.[g.key] ?? ''}
 						<div class="ov-fun"><span class="ov-fun-emoji">{fun.slice(0, fun.indexOf(' '))}</span><span>{fun.slice(fun.indexOf(' ') + 1)}</span></div>
 					</div>
 				{:else}
