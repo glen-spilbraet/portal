@@ -302,6 +302,12 @@
 		if (!task.id) return; // unsaved draft — local only
 		await api(`/api/tasks/${task.id}`, 'PUT', patch);
 	}
+	// Move a task to another board: it goes last there.
+	async function moveTask(task, boardId) {
+		if (!boardId || boardId === task.board_id) return;
+		const position = tasks.reduce((m, t) => (t.board_id === boardId ? Math.max(m, (t.position ?? 0) + 1) : m), 0);
+		await patchTask(task, { board_id: boardId, position });
+	}
 	async function removeTask(task) {
 		if (!confirm('Delete this task?')) return;
 		await api(`/api/tasks/${task.id}`, 'DELETE');
@@ -818,6 +824,14 @@
 			onblur={(e) => { const v = e.currentTarget.value.trim(); if (v !== (paneTask.name ?? '')) patchTask(paneTask, { name: v }); }}></textarea>
 
 		<div class="pane-grid">
+			<div class="pg-row"><span class="pg-k">Board</span>
+				<div class="pg-v">
+					<select class="assignee wide" value={paneTask.board_id} onchange={(e) => moveTask(paneTask, e.currentTarget.value)} aria-label="Board">
+						{#if !boards.some((b) => b.id === paneTask.board_id)}<option value={paneTask.board_id}>—</option>{/if}
+						{#each boards as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+					</select>
+				</div>
+			</div>
 			<div class="pg-row"><span class="pg-k">Status</span><div class="pg-v">{@render pill(paneTask, 'status', STATUS_OPTS)}</div></div>
 			<div class="pg-row"><span class="pg-k">Priority</span><div class="pg-v">{@render pill(paneTask, 'priority', PRIORITY_OPTS)}</div></div>
 			<div class="pg-row"><span class="pg-k">Assigned to</span>
