@@ -605,13 +605,15 @@
 	{:else}
 		{#each groups as g (g.key)}
 			<section class="ov-sec">
-				<header class="ov-sec-head">{#if g.email}{@render who(g.email, 22)}{/if}<span class="ov-sec-title">{g.label}</span>{#if g.tasks.length}<span class="ov-sec-count">{g.tasks.length}</span>{/if}</header>
 				{#if g.tasks.length === 0}
-					<div class="ov-fun">{funPick?.[g.key] ?? ''}</div>
+					<div class="ov-empty">
+						<div class="ov-band"><span class="ov-h"><span class="ov-sec-title">{g.label}</span></span></div>
+						<div class="ov-fun">{funPick?.[g.key] ?? ''}</div>
+					</div>
 				{:else}
 				<table class="tasks ov">
 					<colgroup><col class="oc-name" /><col class="oc-board" /><col class="oc-status" /><col class="oc-prio" /><col class="oc-due" /></colgroup>
-					<thead><tr><th class="c-name">Task</th><th>Board</th><th class="ctr">Status</th><th class="ctr">Priority</th><th>Due date</th></tr></thead>
+					<thead><tr><th class="c-name"><span class="ov-h">{#if g.email}{@render who(g.email, 22)}{/if}<span class="ov-sec-title">{g.label}</span><span class="ov-sec-count">{g.tasks.length}</span></span></th><th>Board</th><th class="ctr">Status</th><th class="ctr">Priority</th><th>Due date</th></tr></thead>
 					<tbody>
 						{#each g.tasks as task (task.id)}
 							<tr class="trow" class:sel={paneTaskId === task.id}>
@@ -1174,19 +1176,22 @@
 	.assign { display: flex; align-items: center; gap: 8px; }
 	.assign .assignee { min-width: 0; flex: 1; }
 	.kc-who { display: inline-flex; align-items: center; gap: 5px; }
-	.ov-sec-head :global(.ua) { align-self: center; }
+	.ov-h :global(.ua) { align-self: center; }
 
 	.empty-tasks { padding: 28px 12px; text-align: center; color: #A1A1AA; font-size: 14px; }
 	.linkish { border: 0; background: none; color: var(--accent); font-weight: 700; cursor: pointer; font-size: 14px; }
 
 	/* ── Overview views (My tasks / Created by me) ─────────── */
 	.ov-sec { margin-bottom: 22px; }
-	.ov-sec-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; margin-bottom: 8px; background: #E4E4E7; border-radius: 8px; }
-	.ov-sec-title { font-size: 13px; font-weight: 800; color: #18181B; }
-	.ov-sec-count { font-size: 12px; color: #71717A; font-weight: 700; }
-	.ov-fun { min-height: 44px; display: flex; align-items: center; padding: 10px 16px; border: 1px dashed var(--border); border-radius: 10px; background: #FDFBF6; font-size: 13.5px; font-weight: 600; color: #71717A; }
+	/* The group name is the first cell of a dark column-header row. */
+	.ov-h { display: inline-flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; vertical-align: middle; }
+	.ov-empty { background: #fff; border: 1px solid #EFECE4; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(100,60,0,.04); }
+	.ov-band { height: 40px; display: flex; align-items: center; padding: 0 16px; background: #52525B; }
+	.ov-sec-title { font-size: 13px; font-weight: 800; color: #fff; }
+	.ov-sec-count { font-size: 12px; color: #D4D4D8; font-weight: 700; }
+	.ov-fun { min-height: 44px; display: flex; align-items: center; padding: 10px 16px; font-size: 13.5px; font-weight: 600; color: #71717A; }
 	.tasks.ov { table-layout: fixed; }
-	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; }
+	.tasks.ov thead th { position: static; padding-top: 0; padding-bottom: 0; height: 40px; background: #52525B; color: #D4D4D8; border-bottom: 0; }
 	.tasks.ov tbody td { padding-top: 0; padding-bottom: 0; height: 40px; }
 	.oc-board { width: 184px; } .oc-status { width: 160px; } .oc-prio { width: 160px; } .oc-due { width: 150px; }
 	.board-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ECECEF; background: #fff; border-radius: 7px; padding: 5px 9px; font-size: 12.5px; font-weight: 600; color: #52525B; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
