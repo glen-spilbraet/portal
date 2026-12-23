@@ -144,15 +144,17 @@
 					<col class="c-type" />
 					<col class="c-status" />
 					<col class="c-part" />
+					{#if data.canTasks}<col class="c-tasks" />{/if}
 					<col class="c-skus" />
 				</colgroup>
 				<thead>
-					<tr><th>Date</th><th>Event</th><th>Venue</th><th>Type</th><th>Status</th><th class="num">Participants</th><th class="num">SKUs</th></tr>
+					<tr><th>Date</th><th>Event</th><th>Venue</th><th>Type</th><th>Status</th><th class="num">Participants</th>{#if data.canTasks}<th class="num" title="Closed / total">Tasks</th>{/if}<th class="num">SKUs</th></tr>
 				</thead>
 				<tbody>
 					{#each filtered as e (e.id)}
 						{@const when = fmtWhen(e)}
 						{@const title = e.title || 'Untitled event'}
+						{@const tc = data.taskCounts?.[e.id]}
 						<tr class="clickable" onclick={() => goto(`/events/${e.id}`)}>
 							<td class="date-cell" title={when}>{when}</td>
 							<td class="strong" title={title}>{title}</td>
@@ -160,6 +162,13 @@
 							<td title={e.type_name ?? ''}>{e.type_name ?? '—'}</td>
 							<td><span class="status {e.status}">{e.status}</span></td>
 							<td class="num">{e.participants_actual ?? e.participants_expected ?? '—'}</td>
+							{#if data.canTasks}
+								<td class="num">
+									{#if !tc}<span class="dash">—</span>
+									{:else if tc.open === 0}<span class="tpill done" title="All {tc.total} done"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+									{:else}<span class="tpill {tc.overdue > 0 ? 'overdue' : 'open'}" title={tc.overdue > 0 ? `${tc.overdue} overdue` : `${tc.open} open`}>{tc.total - tc.open} / {tc.total}</span>{/if}
+								</td>
+							{/if}
 							<td class="num">{e.sku_count}</td>
 						</tr>
 					{/each}
@@ -265,6 +274,12 @@
 	.c-status { width: 104px; }
 	.c-part { width: 118px; }
 	.c-skus { width: 64px; }
+	.c-tasks { width: 92px; }
+	.tpill { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 100px; line-height: 1.5; }
+	.tpill.overdue { background: #FEE2E2; color: #dc2626; }
+	.tpill.open { background: #FEF9C3; color: #a16207; }
+	.tpill.done { background: #DCFCE7; color: #15803D; padding: 4px 9px; }
+	.dash { color: #A1A1AA; }
 	.tbl td, .tbl th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.tbl th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #A1A1AA; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #FAFAFA; }
 	.tbl td { padding: 12px 14px; border-bottom: 1px solid var(--border); color: #18181B; }

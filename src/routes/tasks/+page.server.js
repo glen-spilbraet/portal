@@ -26,6 +26,7 @@ export async function load({ parent, platform, url }) {
 	return {
 		user,
 		initialPanel,
+		initialTask: url.searchParams.get('task'),
 		boards,
 		tasks,
 		users: (users ?? []).map((u) => ({ email: u.email, name: u.first_name || u.name || u.email, photo: photoOf.get(u.email) ?? null })),

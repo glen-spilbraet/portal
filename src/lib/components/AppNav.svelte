@@ -19,6 +19,13 @@
 
 	const showSales = $derived(salesItems.length > 0);
 
+	// Tasks group
+	const taskItems = [
+		{ href: '/tasks',           label: 'Tasks',     key: 'tasks' },
+		{ href: '/tasks/templates', label: 'Templates', key: 'tasks-templates' },
+	];
+	const tasksActive = $derived(taskItems.some(i => i.key === active));
+
 	// Events group (own top-level menu)
 	const eventItems = $derived([
 		p.events && { href: '/events',        label: 'Events', key: 'events' },
@@ -159,7 +166,13 @@
 
 				<!-- Tasks -->
 				{#if p.tasks}
-					<a href="/tasks" class="nav-link" class:active={active === 'tasks'}>{@html ICONS.tasks}Tasks</a>
+					<div class="nav-group" class:active={tasksActive}>
+						<a href="/tasks" class="nav-top" class:active={tasksActive}>{@html ICONS.tasks}Tasks
+						</a>
+						<div class="dropdown"><div class="dropdown-inner">
+							{#each taskItems as item}<a href={item.href} class="dropdown-item" class:active={active === item.key}>{item.label}</a>{/each}
+						</div></div>
+					</div>
 				{/if}
 
 				<!-- Sales (incl. Mail) -->
